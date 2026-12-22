@@ -40,8 +40,6 @@ export default function ManagerEventsPage() {
   };
 
   const fetchEvents = useCallback(async () => {
-    setLoading(true);
-
     try {
       const token = await getToken();
 
@@ -80,14 +78,6 @@ export default function ManagerEventsPage() {
   const confirmedBookings = useMemo(
     () => bookings.filter(booking => booking.bookingStatus === 'confirmed'),
     [bookings],
-  );
-
-  const events = useMemo(
-    () =>
-      confirmedBookings.filter(
-        booking => booking.eventStatus !== 'not_started',
-      ),
-    [confirmedBookings],
   );
 
   const filteredEvents = useMemo(() => {
