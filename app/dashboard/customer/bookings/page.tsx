@@ -1,9 +1,28 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 import { authClient } from '@/lib/auth-client';
+
+interface Booking {
+  _id: string;
+  packageId: string;
+  packageName: string;
+  packageImage?: string;
+  pricePerPerson: number;
+  eventDate: string;
+  eventLocation: string;
+  guestCount: number;
+  specialInstructions?: string;
+  totalAmount: number;
+  bookingStatus: 'pending' | 'confirmed' | 'rejected';
+  eventStatus: string;
+  paymentStatus: string;
+  createdAt: string;
+}
 
 const filters = [
   'All Bookings',
@@ -13,16 +32,131 @@ const filters = [
   'Rejected',
 ];
 
+const API_URL = 'http://localhost:5000';
+
 export default function CustomerBookingsPage() {
   const router = useRouter();
+
   const { data: session, isPending } = authClient.useSession();
+
+  const [bookings, setBookings] = useState<Booking[]>([]);
   const [activeFilter, setActiveFilter] = useState('All Bookings');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const getBookings = useCallback(async (signal?: AbortSignal) => {
+    try {
+      setError('');
+
+      const { data, error: tokenError } = await authClient.token();
+
+      if (tokenError || !data?.token) {
+        throw new Error('Session expired. Please login again.');
+      }
+
+      const response = await fetch(`${API_URL}/api/bookings`, {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${data.token}`,
+        },
+        cache: 'no-store',
+        signal,
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || 'Failed to load bookings.');
+      }
+
+      setBookings(Array.isArray(result.data) ? result.data : []);
+    } catch (err) {
+      if (signal?.aborted) return;
+
+      const message =
+        err instanceof Error
+          ? err.message
+          : 'Something went wrong while loading bookings.';
+
+      setError(message);
+      toast.error(message);
+    } finally {
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
+    }
+  }, []);
 
   useEffect(() => {
-    if (!isPending && !session) {
+    if (isPending) return;
+
+    if (!session) {
       router.replace('/login');
+      return;
     }
-  }, [isPending, session, router]);
+
+    const controller = new AbortController();
+
+    getBookings(controller.signal);
+
+    return () => controller.abort();
+  }, [session, isPending, router, getBookings]);
+
+  const filteredBookings = bookings.filter(booking => {
+    if (activeFilter === 'All Bookings') return true;
+
+    if (activeFilter === 'Completed') {
+      return booking.eventStatus === 'completed';
+    }
+
+    return booking.bookingStatus === activeFilter.toLowerCase();
+  });
+
+  const getStatusStyle = (status: string) => {
+    switch (status) {
+      case 'confirmed':
+        return 'bg-green-100 text-green-700';
+
+      case 'rejected':
+        return 'bg-red-100 text-red-700';
+
+      case 'completed':
+        return 'bg-blue-100 text-blue-700';
+
+      case 'preparation':
+        return 'bg-amber-100 text-amber-700';
+
+      case 'in_progress':
+        return 'bg-purple-100 text-purple-700';
+
+      default:
+        return 'bg-yellow-100 text-yellow-700';
+    }
+  };
+
+  const formatStatus = (status: string) => {
+    return status
+      .replaceAll('_', ' ')
+      .replace(/\b\w/g, letter => letter.toUpperCase());
+  };
+
+  const formatDate = (date: string) => {
+    const parsedDate = new Date(date);
+
+    if (Number.isNaN(parsedDate.getTime())) {
+      return 'Date unavailable';
+    }
+
+    return parsedDate.toLocaleDateString('en-BD', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
+  };
+
+  const formatAmount = (amount: number) => {
+    return `৳${Number(amount || 0).toLocaleString('en-BD')}`;
+  };
 
   if (isPending || !session) {
     return (
@@ -80,20 +214,71 @@ export default function CustomerBookingsPage() {
                 <p className="mb-1 text-sm font-medium text-[#F28C28]">
                   Customer Dashboard
                 </p>
+
                 <h1 className="text-2xl font-bold text-[#252525] md:text-3xl">
                   My Bookings
                 </h1>
+
                 <p className="mt-2 text-sm text-[#737373]">
                   Track and manage all your catering bookings.
                 </p>
               </div>
 
-              <Link
-                href="/packages"
-                className="inline-flex items-center justify-center rounded-xl bg-[#F28C28] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#DB7414]"
-              >
-                Explore Packages
-              </Link>
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() => getBookings()}
+                  disabled={loading}
+                  className="rounded-xl border border-[#EAEAEA] bg-white px-5 py-3 text-sm font-semibold text-[#252525] transition hover:bg-[#FFF4E8] disabled:opacity-50"
+                >
+                  {loading ? 'Refreshing...' : '↻ Refresh'}
+                </button>
+
+                <Link
+                  href="/packages"
+                  className="inline-flex items-center justify-center rounded-xl bg-[#F28C28] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#DB7414]"
+                >
+                  Explore Packages
+                </Link>
+              </div>
+            </div>
+
+            {/* Booking Summary */}
+            <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+              {[
+                {
+                  label: 'Total Bookings',
+                  value: bookings.length,
+                },
+                {
+                  label: 'Pending',
+                  value: bookings.filter(b => b.bookingStatus === 'pending')
+                    .length,
+                },
+                {
+                  label: 'Confirmed',
+                  value: bookings.filter(b => b.bookingStatus === 'confirmed')
+                    .length,
+                },
+                {
+                  label: 'Completed',
+                  value: bookings.filter(b => b.eventStatus === 'completed')
+                    .length,
+                },
+              ].map(item => (
+                <div
+                  key={item.label}
+                  className="rounded-xl border border-[#EAEAEA] bg-white p-4"
+                >
+                  <p className="text-xs font-medium text-[#737373]">
+                    {item.label}
+                  </p>
+
+                  <p className="mt-2 text-2xl font-bold text-[#252525]">
+                    {item.value}
+                  </p>
+                </div>
+              ))}
             </div>
 
             {/* Booking Filters */}
@@ -116,28 +301,184 @@ export default function CustomerBookingsPage() {
               </div>
             </div>
 
-            {/* Empty State */}
-            <div className="flex min-h-[350px] flex-col items-center justify-center rounded-2xl border border-[#EAEAEA] bg-white px-5 py-12 text-center">
-              <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-[#FFF4E8] text-3xl">
-                📋
+            {/* Loading State */}
+            {loading && (
+              <div className="space-y-4">
+                {[1, 2].map(item => (
+                  <div
+                    key={item}
+                    className="h-48 animate-pulse rounded-2xl bg-white"
+                  />
+                ))}
               </div>
+            )}
 
-              <h2 className="text-xl font-bold text-[#252525]">
-                No Bookings Yet
-              </h2>
+            {/* Error State */}
+            {!loading && error && (
+              <div className="rounded-2xl border border-red-200 bg-white px-5 py-12 text-center">
+                <h2 className="text-xl font-bold text-[#252525]">
+                  Unable to Load Bookings
+                </h2>
 
-              <p className="mt-2 max-w-md text-sm leading-6 text-[#737373]">
-                You haven&apos;t made any catering bookings yet. Explore our
-                packages and find the perfect catering service for your event.
-              </p>
+                <p className="mt-2 text-sm text-[#737373]">{error}</p>
 
-              <Link
-                href="/packages"
-                className="mt-6 rounded-xl bg-[#F28C28] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#DB7414]"
-              >
-                Browse Catering Packages
-              </Link>
-            </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoading(true);
+                    getBookings();
+                  }}
+                  className="mt-6 rounded-xl bg-[#F28C28] px-6 py-3 text-sm font-semibold text-white hover:bg-[#DB7414]"
+                >
+                  Try Again
+                </button>
+              </div>
+            )}
+
+            {/* Empty State */}
+            {!loading && !error && bookings.length === 0 && (
+              <div className="flex min-h-[350px] flex-col items-center justify-center rounded-2xl border border-[#EAEAEA] bg-white px-5 py-12 text-center">
+                <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-[#FFF4E8] text-3xl">
+                  📋
+                </div>
+
+                <h2 className="text-xl font-bold text-[#252525]">
+                  No Bookings Yet
+                </h2>
+
+                <p className="mt-2 max-w-md text-sm leading-6 text-[#737373]">
+                  You haven&apos;t made any catering bookings yet. Explore our
+                  packages and find the perfect catering service for your event.
+                </p>
+
+                <Link
+                  href="/packages"
+                  className="mt-6 rounded-xl bg-[#F28C28] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#DB7414]"
+                >
+                  Browse Catering Packages
+                </Link>
+              </div>
+            )}
+
+            {/* Filter Empty State */}
+            {!loading &&
+              !error &&
+              bookings.length > 0 &&
+              filteredBookings.length === 0 && (
+                <div className="rounded-2xl border border-[#EAEAEA] bg-white px-5 py-16 text-center">
+                  <p className="text-3xl">📋</p>
+
+                  <h2 className="mt-4 text-xl font-bold text-[#252525]">
+                    No {activeFilter} Bookings
+                  </h2>
+
+                  <p className="mt-2 text-sm text-[#737373]">
+                    No bookings found with this status.
+                  </p>
+                </div>
+              )}
+
+            {/* Booking List */}
+            {!loading && !error && filteredBookings.length > 0 && (
+              <div className="space-y-5">
+                {filteredBookings.map(booking => (
+                  <article
+                    key={booking._id}
+                    className="overflow-hidden rounded-2xl border border-[#EAEAEA] bg-white"
+                  >
+                    <div className="grid gap-5 p-5 sm:grid-cols-[180px_1fr] sm:p-6">
+                      {/* Package Image */}
+                      <div className="relative h-44 overflow-hidden rounded-xl bg-[#FFF4E8] sm:h-full sm:min-h-[180px]">
+                        {booking.packageImage ? (
+                          <Image
+                            src={booking.packageImage}
+                            alt={booking.packageName}
+                            fill
+                            className="object-cover"
+                            sizes="(max-width: 640px) 100vw, 180px"
+                          />
+                        ) : (
+                          <div className="flex h-full items-center justify-center text-sm text-gray-400">
+                            No Image
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Booking Information */}
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div>
+                            <p className="text-xs font-medium text-[#F28C28]">
+                              Booking ID: {booking._id}
+                            </p>
+
+                            <h2 className="mt-2 text-xl font-bold text-[#252525]">
+                              {booking.packageName}
+                            </h2>
+                          </div>
+
+                          <span
+                            className={`rounded-full px-3 py-1.5 text-xs font-semibold ${getStatusStyle(booking.bookingStatus)}`}
+                          >
+                            {formatStatus(booking.bookingStatus)}
+                          </span>
+                        </div>
+
+                        <div className="mt-5 grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
+                          <div>
+                            <p className="text-[#737373]">Event Date</p>
+
+                            <p className="mt-1 font-semibold text-[#252525]">
+                              {formatDate(booking.eventDate)}
+                            </p>
+                          </div>
+
+                          <div>
+                            <p className="text-[#737373]">Event Location</p>
+
+                            <p className="mt-1 font-semibold text-[#252525]">
+                              {booking.eventLocation}
+                            </p>
+                          </div>
+
+                          <div>
+                            <p className="text-[#737373]">Number of Guests</p>
+
+                            <p className="mt-1 font-semibold text-[#252525]">
+                              {booking.guestCount}
+                            </p>
+                          </div>
+
+                          <div>
+                            <p className="text-[#737373]">Total Amount</p>
+
+                            <p className="mt-1 font-bold text-[#F28C28]">
+                              {formatAmount(booking.totalAmount)}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="mt-5 flex flex-wrap gap-3 border-t border-[#EAEAEA] pt-4">
+                          <span className="text-xs text-[#737373]">
+                            Event:{' '}
+                            <strong className="text-[#252525]">
+                              {formatStatus(booking.eventStatus)}
+                            </strong>
+                          </span>
+
+                          <span className="text-xs text-[#737373]">
+                            Payment:{' '}
+                            <strong className="text-[#252525]">
+                              {formatStatus(booking.paymentStatus)}
+                            </strong>
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
           </section>
         </div>
       </div>
