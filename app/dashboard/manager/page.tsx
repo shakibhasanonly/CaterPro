@@ -13,11 +13,17 @@ type PackageItem = {
   isActive: boolean;
 };
 
+type BookingItem = {
+  _id: string;
+  bookingStatus: string;
+};
+
 export default function ManagerDashboard() {
   const router = useRouter();
   const { data: session, isPending } = authClient.useSession();
 
   const [packages, setPackages] = useState<PackageItem[]>([]);
+  const [bookings, setBookings] = useState<BookingItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -32,30 +38,59 @@ export default function ManagerDashboard() {
         throw new Error('Authentication token not found. Please login again.');
       }
 
+      const headers = {
+        Authorization: `Bearer ${tokenData.token}`,
+      };
+
+      // Fetch manager packages
       const response = await fetch(
         'http://localhost:5000/api/manager/packages',
         {
-          headers: {
-            Authorization: `Bearer ${tokenData.token}`,
-          },
+          headers,
+          cache: 'no-store',
         },
       );
+
       const result = await response.json();
 
-      if (!response.ok) {
+      if (!response.ok || !result.success) {
         if (response.status === 401 || response.status === 403) {
-          setError('Manager/Admin access is required to view these packages.');
-        } else {
-          setError(result.message || 'Failed to load packages.');
+          throw new Error(
+            'Manager/Admin access is required to view these packages.',
+          );
         }
-        setPackages([]);
-        return;
+
+        throw new Error(result.message || 'Failed to load packages.');
       }
 
       setPackages(Array.isArray(result.data) ? result.data : []);
-    } catch {
-      setError('Unable to connect to the server. Please try again.');
+
+      // Fetch manager bookings
+      const bookingResponse = await fetch(
+        'http://localhost:5000/api/bookings',
+        {
+          headers,
+          cache: 'no-store',
+        },
+      );
+
+      const bookingResult = await bookingResponse.json();
+
+      if (!bookingResponse.ok || !bookingResult.success) {
+        throw new Error(
+          bookingResult.message || 'Failed to load booking statistics.',
+        );
+      }
+
+      setBookings(Array.isArray(bookingResult.data) ? bookingResult.data : []);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to connect to the server. Please try again.',
+      );
       setPackages([]);
+      setBookings([]);
     } finally {
       setLoading(false);
     }
@@ -92,6 +127,10 @@ export default function ManagerDashboard() {
 
   const activePackages = packages.filter(item => item.isActive !== false);
 
+  const pendingBookings = bookings.filter(
+    booking => booking.bookingStatus === 'pending',
+  );
+
   const stats = [
     {
       label: 'Total Packages',
@@ -107,13 +146,13 @@ export default function ManagerDashboard() {
     },
     {
       label: 'Total Bookings',
-      value: 0,
+      value: bookings.length,
       icon: '📅',
       color: 'bg-blue-50 text-blue-600',
     },
     {
       label: 'Pending Bookings',
-      value: 0,
+      value: pendingBookings.length,
       icon: '⏳',
       color: 'bg-yellow-50 text-yellow-700',
     },
@@ -144,12 +183,22 @@ export default function ManagerDashboard() {
             </p>
           </div>
 
-          <Link
-            href="/dashboard/manager/packages"
-            className="primary-button inline-flex items-center justify-center"
-          >
-            + Manage Packages
-          </Link>
+          <div className="flex flex-wrap gap-3">
+            <button
+              onClick={() => void fetchPackages()}
+              disabled={loading}
+              className="secondary-button inline-flex items-center justify-center disabled:opacity-50"
+            >
+              ↻ Refresh
+            </button>
+
+            <Link
+              href="/dashboard/manager/packages"
+              className="primary-button inline-flex items-center justify-center"
+            >
+              + Manage Packages
+            </Link>
+          </div>
         </div>
 
         <div className="grid gap-6 lg:grid-cols-[240px_1fr]">
@@ -169,30 +218,35 @@ export default function ManagerDashboard() {
               >
                 🏠 Overview
               </Link>
+
               <Link
                 href="/dashboard/manager/packages"
                 className="rounded-xl px-4 py-3 text-sm text-gray-600 transition hover:bg-orange-50 hover:text-orange-600"
               >
                 📦 Package Management
               </Link>
+
               <Link
                 href="/dashboard/manager/bookings"
                 className="rounded-xl px-4 py-3 text-sm text-gray-600 transition hover:bg-orange-50 hover:text-orange-600"
               >
                 📅 Booking Management
               </Link>
+
               <Link
                 href="/dashboard/manager/events"
                 className="rounded-xl px-4 py-3 text-sm text-gray-600 transition hover:bg-orange-50 hover:text-orange-600"
               >
                 🎉 Event Management
               </Link>
+
               <Link
                 href="/dashboard/manager/payments"
                 className="rounded-xl px-4 py-3 text-sm text-gray-600 transition hover:bg-orange-50 hover:text-orange-600"
               >
                 💳 Payment Overview
               </Link>
+
               <Link
                 href="/dashboard/manager/profile"
                 className="rounded-xl px-4 py-3 text-sm text-gray-600 transition hover:bg-orange-50 hover:text-orange-600"
@@ -247,8 +301,9 @@ export default function ManagerDashboard() {
                       {stat.icon}
                     </span>
                   </div>
+
                   <p className="mt-4 text-3xl font-bold text-[#252525]">
-                    {stat.value}
+                    {loading ? '—' : stat.value}
                   </p>
                 </div>
               ))}
@@ -328,6 +383,7 @@ export default function ManagerDashboard() {
                           {item.pricePerPerson.toLocaleString('en-BD')} / person
                         </p>
                       </div>
+
                       <span
                         className={`w-fit rounded-full px-3 py-1 text-xs font-semibold ${
                           item.isActive !== false
