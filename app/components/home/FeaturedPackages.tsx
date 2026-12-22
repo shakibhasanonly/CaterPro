@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { cacheLife } from 'next/cache';
 
 type CateringPackage = {
   _id: string;
@@ -12,12 +13,14 @@ type CateringPackage = {
 };
 
 async function getFeaturedPackages(): Promise<CateringPackage[]> {
+  'use cache';
+
+  cacheLife('minutes');
+
   try {
     const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
-    const response = await fetch(`${apiUrl}/api/packages?page=1&limit=3`, {
-      next: { revalidate: 60 },
-    });
+    const response = await fetch(`${apiUrl}/api/packages?page=1&limit=3`);
 
     if (!response.ok) {
       console.error('Failed to fetch featured packages');
