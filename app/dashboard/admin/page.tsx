@@ -461,6 +461,12 @@ export default function AdminDashboard() {
               >
                 👥 User Management
               </a>
+              <Link
+                href="/dashboard/admin/categories"
+                className="rounded-xl px-3 py-3 text-xs text-gray-600 transition hover:bg-orange-50 hover:text-orange-600 sm:text-sm"
+              >
+                🗂️ Category Management
+              </Link>
 
               <a
                 href="#user-management"
