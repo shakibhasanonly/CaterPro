@@ -97,7 +97,11 @@ export default function CustomerBookingsPage() {
 
     const controller = new AbortController();
 
-    getBookings(controller.signal);
+    queueMicrotask(() => {
+      if (!controller.signal.aborted) {
+        getBookings(controller.signal);
+      }
+    });
 
     return () => controller.abort();
   }, [session, isPending, router, getBookings]);
@@ -128,6 +132,12 @@ export default function CustomerBookingsPage() {
 
       case 'in_progress':
         return 'bg-purple-100 text-purple-700';
+
+      case 'paid':
+        return 'bg-green-100 text-green-700';
+
+      case 'failed':
+        return 'bg-red-100 text-red-700';
 
       default:
         return 'bg-yellow-100 text-yellow-700';
@@ -167,11 +177,11 @@ export default function CustomerBookingsPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#FFF9F3]">
-      <div className="container-shell py-8 md:py-10">
-        <div className="grid gap-6 lg:grid-cols-[250px_1fr]">
+    <main className="min-h-screen overflow-x-hidden bg-[#FFF9F3]">
+      <div className="container-shell py-6 sm:py-8 md:py-10">
+        <div className="grid min-w-0 gap-5 lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-6">
           {/* Sidebar */}
-          <aside className="h-fit rounded-2xl border border-[#EAEAEA] bg-white p-5">
+          <aside className="h-fit min-w-0 rounded-2xl border border-[#EAEAEA] bg-white p-4 sm:p-5">
             <h2 className="mb-5 text-lg font-bold text-[#252525]">
               Customer Dashboard
             </h2>
@@ -179,28 +189,28 @@ export default function CustomerBookingsPage() {
             <nav className="grid grid-cols-2 gap-2 lg:grid-cols-1">
               <Link
                 href="/dashboard/customer"
-                className="rounded-lg px-4 py-3 text-sm font-medium text-[#737373] transition hover:bg-[#FFF4E8] hover:text-[#F28C28]"
+                className="rounded-lg px-3 py-3 text-xs font-medium text-[#737373] transition hover:bg-[#FFF4E8] hover:text-[#F28C28] sm:px-4 sm:text-sm"
               >
                 Overview
               </Link>
 
               <Link
                 href="/dashboard/customer/bookings"
-                className="rounded-lg bg-[#FFF4E8] px-4 py-3 text-sm font-semibold text-[#F28C28]"
+                className="rounded-lg bg-[#FFF4E8] px-3 py-3 text-xs font-semibold text-[#F28C28] sm:px-4 sm:text-sm"
               >
                 My Bookings
               </Link>
 
               <Link
                 href="/dashboard/customer/payments"
-                className="rounded-lg px-4 py-3 text-sm font-medium text-[#737373] transition hover:bg-[#FFF4E8] hover:text-[#F28C28]"
+                className="rounded-lg px-3 py-3 text-xs font-medium text-[#737373] transition hover:bg-[#FFF4E8] hover:text-[#F28C28] sm:px-4 sm:text-sm"
               >
                 Payment History
               </Link>
 
               <Link
                 href="/dashboard/customer/profile"
-                className="rounded-lg px-4 py-3 text-sm font-medium text-[#737373] transition hover:bg-[#FFF4E8] hover:text-[#F28C28]"
+                className="rounded-lg px-3 py-3 text-xs font-medium text-[#737373] transition hover:bg-[#FFF4E8] hover:text-[#F28C28] sm:px-4 sm:text-sm"
               >
                 My Profile
               </Link>
@@ -209,34 +219,38 @@ export default function CustomerBookingsPage() {
 
           {/* Main Content */}
           <section className="min-w-0">
+            {/* Page Header */}
             <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-              <div>
+              <div className="min-w-0">
                 <p className="mb-1 text-sm font-medium text-[#F28C28]">
                   Customer Dashboard
                 </p>
 
-                <h1 className="text-2xl font-bold text-[#252525] md:text-3xl">
+                <h1 className="break-words text-2xl font-bold text-[#252525] sm:text-3xl">
                   My Bookings
                 </h1>
 
-                <p className="mt-2 text-sm text-[#737373]">
+                <p className="mt-2 text-sm leading-6 text-[#737373]">
                   Track and manage all your catering bookings.
                 </p>
               </div>
 
-              <div className="flex flex-wrap gap-3">
+              <div className="flex flex-wrap gap-2 sm:gap-3">
                 <button
                   type="button"
-                  onClick={() => getBookings()}
+                  onClick={() => {
+                    setLoading(true);
+                    getBookings();
+                  }}
                   disabled={loading}
-                  className="rounded-xl border border-[#EAEAEA] bg-white px-5 py-3 text-sm font-semibold text-[#252525] transition hover:bg-[#FFF4E8] disabled:opacity-50"
+                  className="flex-1 rounded-xl border border-[#EAEAEA] bg-white px-4 py-3 text-sm font-semibold text-[#252525] transition hover:bg-[#FFF4E8] disabled:opacity-50 sm:flex-none sm:px-5"
                 >
                   {loading ? 'Refreshing...' : '↻ Refresh'}
                 </button>
 
                 <Link
                   href="/packages"
-                  className="inline-flex items-center justify-center rounded-xl bg-[#F28C28] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#DB7414]"
+                  className="inline-flex flex-1 items-center justify-center rounded-xl bg-[#F28C28] px-4 py-3 text-center text-sm font-semibold text-white transition hover:bg-[#DB7414] sm:flex-none sm:px-5"
                 >
                   Explore Packages
                 </Link>
@@ -244,7 +258,7 @@ export default function CustomerBookingsPage() {
             </div>
 
             {/* Booking Summary */}
-            <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
               {[
                 {
                   label: 'Total Bookings',
@@ -268,13 +282,13 @@ export default function CustomerBookingsPage() {
               ].map(item => (
                 <div
                   key={item.label}
-                  className="rounded-xl border border-[#EAEAEA] bg-white p-4"
+                  className="min-w-0 rounded-xl border border-[#EAEAEA] bg-white p-3 sm:p-4"
                 >
-                  <p className="text-xs font-medium text-[#737373]">
+                  <p className="text-xs font-medium text-[#737373] sm:text-sm">
                     {item.label}
                   </p>
 
-                  <p className="mt-2 text-2xl font-bold text-[#252525]">
+                  <p className="mt-2 text-xl font-bold text-[#252525] sm:text-2xl">
                     {item.value}
                   </p>
                 </div>
@@ -289,7 +303,7 @@ export default function CustomerBookingsPage() {
                     key={filter}
                     type="button"
                     onClick={() => setActiveFilter(filter)}
-                    className={`rounded-lg px-4 py-2.5 text-sm font-medium transition ${
+                    className={`rounded-lg px-3 py-2.5 text-xs font-medium transition sm:px-4 sm:text-sm ${
                       activeFilter === filter
                         ? 'bg-[#F28C28] text-white'
                         : 'text-[#737373] hover:bg-[#FFF4E8] hover:text-[#F28C28]'
@@ -384,11 +398,11 @@ export default function CustomerBookingsPage() {
                 {filteredBookings.map(booking => (
                   <article
                     key={booking._id}
-                    className="overflow-hidden rounded-2xl border border-[#EAEAEA] bg-white"
+                    className="min-w-0 overflow-hidden rounded-2xl border border-[#EAEAEA] bg-white"
                   >
-                    <div className="grid gap-5 p-5 sm:grid-cols-[180px_1fr] sm:p-6">
+                    <div className="grid min-w-0 gap-4 p-4 sm:grid-cols-[180px_minmax(0,1fr)] sm:gap-5 sm:p-6">
                       {/* Package Image */}
-                      <div className="relative h-44 overflow-hidden rounded-xl bg-[#FFF4E8] sm:h-full sm:min-h-[180px]">
+                      <div className="relative h-44 w-full overflow-hidden rounded-xl bg-[#FFF4E8] sm:h-full sm:min-h-[180px]">
                         {booking.packageImage ? (
                           <Image
                             src={booking.packageImage}
@@ -406,37 +420,38 @@ export default function CustomerBookingsPage() {
 
                       {/* Booking Information */}
                       <div className="min-w-0">
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div>
-                            <p className="text-xs font-medium text-[#F28C28]">
+                        <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+                          <div className="min-w-0 flex-1">
+                            <p className="break-all text-xs font-medium text-[#F28C28]">
                               Booking ID: {booking._id}
                             </p>
 
-                            <h2 className="mt-2 text-xl font-bold text-[#252525]">
+                            <h2 className="mt-2 break-words text-lg font-bold text-[#252525] sm:text-xl">
                               {booking.packageName}
                             </h2>
                           </div>
 
                           <span
-                            className={`rounded-full px-3 py-1.5 text-xs font-semibold ${getStatusStyle(booking.bookingStatus)}`}
+                            className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ${getStatusStyle(booking.bookingStatus)}`}
                           >
                             {formatStatus(booking.bookingStatus)}
                           </span>
                         </div>
 
+                        {/* Booking Details */}
                         <div className="mt-5 grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
-                          <div>
+                          <div className="min-w-0">
                             <p className="text-[#737373]">Event Date</p>
 
-                            <p className="mt-1 font-semibold text-[#252525]">
+                            <p className="mt-1 break-words font-semibold text-[#252525]">
                               {formatDate(booking.eventDate)}
                             </p>
                           </div>
 
-                          <div>
+                          <div className="min-w-0">
                             <p className="text-[#737373]">Event Location</p>
 
-                            <p className="mt-1 font-semibold text-[#252525]">
+                            <p className="mt-1 break-words font-semibold text-[#252525]">
                               {booking.eventLocation}
                             </p>
                           </div>
@@ -458,15 +473,16 @@ export default function CustomerBookingsPage() {
                           </div>
                         </div>
 
-                        <div className="mt-5 flex flex-wrap gap-3 border-t border-[#EAEAEA] pt-4">
-                          <span className="text-xs text-[#737373]">
+                        {/* Event and Payment Status */}
+                        <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 border-t border-[#EAEAEA] pt-4">
+                          <span className="break-words text-xs text-[#737373]">
                             Event:{' '}
                             <strong className="text-[#252525]">
                               {formatStatus(booking.eventStatus)}
                             </strong>
                           </span>
 
-                          <span className="text-xs text-[#737373]">
+                          <span className="break-words text-xs text-[#737373]">
                             Payment:{' '}
                             <strong className="text-[#252525]">
                               {formatStatus(booking.paymentStatus)}

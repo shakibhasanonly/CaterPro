@@ -70,7 +70,9 @@ export default function CustomerPackagesPage() {
         limit: '9',
       });
 
-      const response = await fetch(`${API_URL}?${params.toString()}`);
+      const response = await fetch(`${API_URL}?${params.toString()}`, {
+        cache: 'no-store',
+      });
 
       if (!response.ok) {
         throw new Error('Failed to load catering packages.');
@@ -145,7 +147,7 @@ export default function CustomerPackagesPage() {
 
   if (isPending || !session) {
     return (
-      <main className="flex min-h-[60vh] items-center justify-center">
+      <main className="flex min-h-[60vh] items-center justify-center bg-[#FFF9F3] px-4">
         <div className="text-center">
           <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-orange-200 border-t-[#F28C28]" />
           <p className="mt-4 text-sm text-gray-500">Loading your account...</p>
@@ -155,10 +157,10 @@ export default function CustomerPackagesPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#FFF9F3]">
-      <div className="container-shell py-8 md:py-12">
+    <main className="min-h-screen overflow-x-hidden bg-[#FFF9F3]">
+      <div className="container-shell py-6 sm:py-8 md:py-12">
         {/* Page Header */}
-        <div className="mb-8">
+        <div className="mb-7 sm:mb-8">
           <Link
             href="/dashboard/customer"
             className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-gray-500 transition hover:text-[#F28C28]"
@@ -167,17 +169,17 @@ export default function CustomerPackagesPage() {
             Back to Dashboard
           </Link>
 
-          <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-            <div>
-              <p className="mb-2 text-sm font-semibold uppercase tracking-wider text-[#F28C28]">
+          <div className="flex min-w-0 flex-col justify-between gap-4 md:flex-row md:items-end">
+            <div className="min-w-0">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#F28C28] sm:text-sm">
                 Explore CaterPro
               </p>
 
-              <h1 className="text-3xl font-bold text-[#252525] md:text-4xl">
+              <h1 className="break-words text-2xl font-bold text-[#252525] sm:text-3xl md:text-4xl">
                 Catering Packages
               </h1>
 
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-500 md:text-base">
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-500 sm:text-base">
                 Discover the perfect catering package for your special event.
                 Choose a package that matches your taste and budget.
               </p>
@@ -185,7 +187,7 @@ export default function CustomerPackagesPage() {
 
             <Link
               href="/dashboard/customer/bookings"
-              className="inline-flex w-fit items-center justify-center rounded-lg border border-[#F28C28] px-5 py-3 text-sm font-semibold text-[#F28C28] transition hover:bg-orange-50"
+              className="inline-flex w-full items-center justify-center rounded-lg border border-[#F28C28] px-5 py-3 text-sm font-semibold text-[#F28C28] transition hover:bg-orange-50 sm:w-fit"
             >
               My Bookings
             </Link>
@@ -193,9 +195,10 @@ export default function CustomerPackagesPage() {
         </div>
 
         {/* Search and Filters */}
-        <section className="mb-8 rounded-2xl border border-[#F1E8DF] bg-white p-4 shadow-sm md:p-6">
-          <div className="grid gap-4 md:grid-cols-3">
-            <div>
+        <section className="mb-7 rounded-2xl border border-[#F1E8DF] bg-white p-4 shadow-sm sm:mb-8 sm:p-5 md:p-6">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            {/* Search */}
+            <div className="min-w-0">
               <label
                 htmlFor="package-search"
                 className="mb-2 block text-sm font-semibold text-gray-700"
@@ -209,11 +212,12 @@ export default function CustomerPackagesPage() {
                 value={search}
                 onChange={event => handleSearch(event.target.value)}
                 placeholder="Search by package name..."
-                className="w-full rounded-lg border border-gray-200 px-4 py-3 text-sm outline-none transition focus:border-[#F28C28] focus:ring-2 focus:ring-orange-100"
+                className="w-full min-w-0 rounded-lg border border-gray-200 px-4 py-3 text-sm outline-none transition focus:border-[#F28C28] focus:ring-2 focus:ring-orange-100"
               />
             </div>
 
-            <div>
+            {/* Category */}
+            <div className="min-w-0">
               <label
                 htmlFor="package-category"
                 className="mb-2 block text-sm font-semibold text-gray-700"
@@ -225,7 +229,7 @@ export default function CustomerPackagesPage() {
                 id="package-category"
                 value={category}
                 onChange={event => handleCategory(event.target.value)}
-                className="w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm outline-none focus:border-[#F28C28]"
+                className="w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm outline-none transition focus:border-[#F28C28] focus:ring-2 focus:ring-orange-100"
               >
                 <option value="">All Categories</option>
 
@@ -237,7 +241,8 @@ export default function CustomerPackagesPage() {
               </select>
             </div>
 
-            <div>
+            {/* Sorting */}
+            <div className="min-w-0">
               <label
                 htmlFor="package-sort"
                 className="mb-2 block text-sm font-semibold text-gray-700"
@@ -252,7 +257,7 @@ export default function CustomerPackagesPage() {
                   setSort(event.target.value);
                   setPage(1);
                 }}
-                className="w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm outline-none focus:border-[#F28C28]"
+                className="w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm outline-none transition focus:border-[#F28C28] focus:ring-2 focus:ring-orange-100"
               >
                 <option value="newest">Newest First</option>
                 <option value="price-low">Price: Low to High</option>
@@ -261,7 +266,7 @@ export default function CustomerPackagesPage() {
             </div>
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-4">
             <p className="text-sm text-gray-500">
               {pagination.totalPackages} packages found
             </p>
@@ -278,15 +283,15 @@ export default function CustomerPackagesPage() {
 
         {/* Loading State */}
         {loading && (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
             {Array.from({ length: 6 }).map((_, index) => (
               <div
                 key={index}
                 className="animate-pulse overflow-hidden rounded-2xl border border-gray-100 bg-white"
               >
-                <div className="h-52 bg-gray-200" />
+                <div className="h-48 bg-gray-200 sm:h-52" />
 
-                <div className="space-y-3 p-5">
+                <div className="space-y-3 p-4 sm:p-5">
                   <div className="h-5 w-2/3 rounded bg-gray-200" />
                   <div className="h-4 w-full rounded bg-gray-100" />
                   <div className="h-4 w-1/2 rounded bg-gray-100" />
@@ -299,12 +304,12 @@ export default function CustomerPackagesPage() {
 
         {/* Error State */}
         {!loading && error && (
-          <div className="rounded-2xl border border-red-100 bg-white px-6 py-12 text-center">
-            <h2 className="text-xl font-bold text-gray-800">
+          <div className="rounded-2xl border border-red-100 bg-white px-4 py-12 text-center sm:px-6">
+            <h2 className="text-lg font-bold text-gray-800 sm:text-xl">
               Unable to Load Packages
             </h2>
 
-            <p className="mt-2 text-sm text-gray-500">{error}</p>
+            <p className="mt-2 break-words text-sm text-gray-500">{error}</p>
 
             <button
               type="button"
@@ -319,14 +324,14 @@ export default function CustomerPackagesPage() {
         {/* Package Grid */}
         {!loading && !error && packages.length > 0 && (
           <>
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
               {packages.map(item => (
                 <article
                   key={item._id}
-                  className="group overflow-hidden rounded-2xl border border-[#F1E8DF] bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg"
+                  className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#F1E8DF] bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg"
                 >
                   {/* Package Image */}
-                  <div className="relative h-52 overflow-hidden bg-[#FFF4E8]">
+                  <div className="relative h-48 w-full shrink-0 overflow-hidden bg-[#FFF4E8] sm:h-52">
                     {item.image ? (
                       <Image
                         src={item.image}
@@ -342,37 +347,40 @@ export default function CustomerPackagesPage() {
                       </div>
                     )}
 
-                    <span className="absolute left-4 top-4 rounded-full bg-white px-3 py-1 text-xs font-semibold text-[#F28C28] shadow-sm">
+                    <span className="absolute left-3 top-3 max-w-[85%] truncate rounded-full bg-white px-3 py-1 text-xs font-semibold text-[#F28C28] shadow-sm sm:left-4 sm:top-4">
                       {item.category}
                     </span>
                   </div>
 
                   {/* Package Information */}
-                  <div className="p-5">
-                    <h2 className="text-xl font-bold text-[#252525]">
+                  <div className="flex min-w-0 flex-1 flex-col p-4 sm:p-5">
+                    <h2 className="break-words text-lg font-bold text-[#252525] sm:text-xl">
                       {item.name}
                     </h2>
 
-                    <p className="mt-2 min-h-12 text-sm leading-6 text-gray-500">
+                    <p className="mt-2 min-h-12 break-words text-sm leading-6 text-gray-500">
                       {item.description}
                     </p>
 
                     {/* Price and Guests */}
                     <div className="mt-4 grid grid-cols-2 gap-3 border-y border-gray-100 py-4">
-                      <div>
+                      <div className="min-w-0">
                         <p className="text-xs text-gray-400">
                           Price Per Person
                         </p>
 
-                        <p className="mt-1 text-lg font-bold text-[#F28C28]">
-                          ৳{item.pricePerPerson.toLocaleString('en-BD')}
+                        <p className="mt-1 break-words text-base font-bold text-[#F28C28] sm:text-lg">
+                          ৳
+                          {Number(item.pricePerPerson || 0).toLocaleString(
+                            'en-BD',
+                          )}
                         </p>
                       </div>
 
-                      <div>
+                      <div className="min-w-0">
                         <p className="text-xs text-gray-400">Minimum Guests</p>
 
-                        <p className="mt-1 text-lg font-bold text-[#252525]">
+                        <p className="mt-1 text-base font-bold text-[#252525] sm:text-lg">
                           {item.minGuests}
                         </p>
                       </div>
@@ -389,7 +397,7 @@ export default function CustomerPackagesPage() {
                           {item.menuItems.slice(0, 3).map((menu, index) => (
                             <span
                               key={`${menu}-${index}`}
-                              className="rounded-full bg-[#FFF4E8] px-3 py-1 text-xs text-gray-600"
+                              className="max-w-full break-words rounded-full bg-[#FFF4E8] px-3 py-1 text-xs text-gray-600"
                             >
                               {menu}
                             </span>
@@ -407,7 +415,7 @@ export default function CustomerPackagesPage() {
                     {/* Details Button */}
                     <Link
                       href={`/packages/${item._id}`}
-                      className="mt-5 flex w-full items-center justify-center rounded-lg bg-[#F28C28] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#DB7414]"
+                      className="mt-auto flex w-full items-center justify-center rounded-lg bg-[#F28C28] px-4 py-3 text-center text-sm font-semibold text-white transition hover:bg-[#DB7414] sm:mt-5"
                     >
                       View Package Details
                     </Link>
@@ -418,17 +426,17 @@ export default function CustomerPackagesPage() {
 
             {/* Pagination */}
             {pagination.totalPages > 1 && (
-              <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
+              <div className="mt-8 flex flex-wrap items-center justify-center gap-3 sm:mt-10">
                 <button
                   type="button"
                   disabled={page <= 1}
                   onClick={() => setPage(current => current - 1)}
-                  className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 transition hover:border-[#F28C28] disabled:cursor-not-allowed disabled:opacity-40"
+                  className="rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-700 transition hover:border-[#F28C28] disabled:cursor-not-allowed disabled:opacity-40 sm:px-4 sm:text-sm"
                 >
                   Previous
                 </button>
 
-                <span className="text-sm text-gray-600">
+                <span className="text-center text-xs text-gray-600 sm:text-sm">
                   Page {pagination.currentPage} of {pagination.totalPages}
                 </span>
 
@@ -436,7 +444,7 @@ export default function CustomerPackagesPage() {
                   type="button"
                   disabled={page >= pagination.totalPages}
                   onClick={() => setPage(current => current + 1)}
-                  className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 transition hover:border-[#F28C28] disabled:cursor-not-allowed disabled:opacity-40"
+                  className="rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-700 transition hover:border-[#F28C28] disabled:cursor-not-allowed disabled:opacity-40 sm:px-4 sm:text-sm"
                 >
                   Next
                 </button>
@@ -447,10 +455,10 @@ export default function CustomerPackagesPage() {
 
         {/* Empty State */}
         {!loading && !error && packages.length === 0 && (
-          <div className="rounded-2xl border border-[#F1E8DF] bg-white px-6 py-16 text-center">
+          <div className="rounded-2xl border border-[#F1E8DF] bg-white px-4 py-14 text-center sm:px-6 sm:py-16">
             <div className="text-5xl">🍽️</div>
 
-            <h2 className="mt-5 text-2xl font-bold text-[#252525]">
+            <h2 className="mt-5 text-xl font-bold text-[#252525] sm:text-2xl">
               No Packages Found
             </h2>
 

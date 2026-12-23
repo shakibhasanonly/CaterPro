@@ -114,14 +114,14 @@ function PaymentForm({ bookingId, onSuccess, onCancel }: PaymentFormProps) {
   };
 
   return (
-    <form onSubmit={handlePayment} className="mt-5">
+    <form onSubmit={handlePayment} className="mt-5 min-w-0">
       <PaymentElement />
 
       <div className="mt-6 flex flex-col gap-3 sm:flex-row">
         <button
           type="submit"
           disabled={!stripe || processing}
-          className="flex-1 rounded-xl bg-[#F28C28] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#DB7414] disabled:cursor-not-allowed disabled:opacity-60"
+          className="w-full flex-1 rounded-xl bg-[#F28C28] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#DB7414] disabled:cursor-not-allowed disabled:opacity-60"
         >
           {processing ? 'Processing Payment...' : 'Pay Securely'}
         </button>
@@ -130,7 +130,7 @@ function PaymentForm({ bookingId, onSuccess, onCancel }: PaymentFormProps) {
           type="button"
           onClick={onCancel}
           disabled={processing}
-          className="rounded-xl border border-[#EAEAEA] px-5 py-3 text-sm font-semibold text-[#737373] hover:bg-gray-50"
+          className="w-full rounded-xl border border-[#EAEAEA] px-5 py-3 text-sm font-semibold text-[#737373] transition hover:bg-gray-50 disabled:opacity-50 sm:w-auto"
         >
           Cancel
         </button>
@@ -198,6 +198,7 @@ export default function CustomerPaymentsPage() {
     }
   }, []);
 
+  // Authentication Protection
   useEffect(() => {
     if (isPending) return;
 
@@ -208,11 +209,16 @@ export default function CustomerPaymentsPage() {
 
     const controller = new AbortController();
 
-    getBookings(controller.signal);
+    queueMicrotask(() => {
+      if (!controller.signal.aborted) {
+        getBookings(controller.signal);
+      }
+    });
 
     return () => controller.abort();
   }, [session, isPending, router, getBookings]);
 
+  // Payment Data
   const paymentBookings = bookings.filter(
     booking =>
       booking.eventStatus === 'completed' || booking.paymentStatus !== 'unpaid',
@@ -279,6 +285,7 @@ export default function CustomerPaymentsPage() {
     }
   };
 
+  // Start Stripe Payment
   const handleStartPayment = async (booking: Booking) => {
     if (!publishableKey) {
       toast.error('Stripe publishable key is not configured.');
@@ -341,17 +348,18 @@ export default function CustomerPaymentsPage() {
 
   if (isPending || !session) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#FFF9F3]">
+      <div className="flex min-h-screen items-center justify-center bg-[#FFF9F3] px-4">
         <p className="text-sm font-medium text-[#737373]">Loading...</p>
       </div>
     );
   }
 
   return (
-    <main className="min-h-screen bg-[#FFF9F3]">
-      <div className="container-shell py-8 md:py-10">
-        <div className="grid gap-6 lg:grid-cols-[250px_1fr]">
-          <aside className="h-fit rounded-2xl border border-[#EAEAEA] bg-white p-5">
+    <main className="min-h-screen overflow-x-hidden bg-[#FFF9F3]">
+      <div className="container-shell py-6 sm:py-8 md:py-10">
+        <div className="grid min-w-0 gap-5 lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-6">
+          {/* Sidebar */}
+          <aside className="h-fit min-w-0 rounded-2xl border border-[#EAEAEA] bg-white p-4 sm:p-5">
             <h2 className="mb-5 text-lg font-bold text-[#252525]">
               Customer Dashboard
             </h2>
@@ -359,60 +367,63 @@ export default function CustomerPaymentsPage() {
             <nav className="grid grid-cols-2 gap-2 lg:grid-cols-1">
               <Link
                 href="/dashboard/customer"
-                className="rounded-lg px-4 py-3 text-sm font-medium text-[#737373] transition hover:bg-[#FFF4E8] hover:text-[#F28C28]"
+                className="rounded-lg px-3 py-3 text-xs font-medium text-[#737373] transition hover:bg-[#FFF4E8] hover:text-[#F28C28] sm:px-4 sm:text-sm"
               >
                 Overview
               </Link>
 
               <Link
                 href="/dashboard/customer/bookings"
-                className="rounded-lg px-4 py-3 text-sm font-medium text-[#737373] transition hover:bg-[#FFF4E8] hover:text-[#F28C28]"
+                className="rounded-lg px-3 py-3 text-xs font-medium text-[#737373] transition hover:bg-[#FFF4E8] hover:text-[#F28C28] sm:px-4 sm:text-sm"
               >
                 My Bookings
               </Link>
 
               <Link
                 href="/dashboard/customer/payments"
-                className="rounded-lg bg-[#FFF4E8] px-4 py-3 text-sm font-semibold text-[#F28C28]"
+                className="rounded-lg bg-[#FFF4E8] px-3 py-3 text-xs font-semibold text-[#F28C28] sm:px-4 sm:text-sm"
               >
                 Payment History
               </Link>
 
               <Link
                 href="/dashboard/customer/profile"
-                className="rounded-lg px-4 py-3 text-sm font-medium text-[#737373] transition hover:bg-[#FFF4E8] hover:text-[#F28C28]"
+                className="rounded-lg px-3 py-3 text-xs font-medium text-[#737373] transition hover:bg-[#FFF4E8] hover:text-[#F28C28] sm:px-4 sm:text-sm"
               >
                 My Profile
               </Link>
             </nav>
           </aside>
 
+          {/* Main Content */}
           <section className="min-w-0">
+            {/* Page Header */}
             <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-              <div>
+              <div className="min-w-0">
                 <p className="mb-1 text-sm font-medium text-[#F28C28]">
                   Customer Dashboard
                 </p>
 
-                <h1 className="text-2xl font-bold text-[#252525] md:text-3xl">
+                <h1 className="break-words text-2xl font-bold text-[#252525] sm:text-3xl">
                   Payment History
                 </h1>
 
-                <p className="mt-2 text-sm text-[#737373]">
+                <p className="mt-2 text-sm leading-6 text-[#737373]">
                   View and manage your catering service payments.
                 </p>
               </div>
 
               <Link
                 href="/dashboard/customer/bookings"
-                className="inline-flex items-center justify-center rounded-xl border border-[#F28C28] px-5 py-3 text-sm font-semibold text-[#F28C28] transition hover:bg-[#FFF4E8]"
+                className="inline-flex w-full items-center justify-center rounded-xl border border-[#F28C28] px-5 py-3 text-sm font-semibold text-[#F28C28] transition hover:bg-[#FFF4E8] sm:w-fit"
               >
                 View My Bookings
               </Link>
             </div>
 
-            <div className="mb-6 grid gap-4 sm:grid-cols-2">
-              <div className="rounded-2xl border border-[#EAEAEA] bg-white p-5">
+            {/* Payment Summary */}
+            <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+              <div className="rounded-2xl border border-[#EAEAEA] bg-white p-4 sm:p-5">
                 <p className="text-sm text-[#737373]">Total Payments</p>
 
                 <h2 className="mt-2 text-2xl font-bold text-[#252525]">
@@ -420,30 +431,31 @@ export default function CustomerPaymentsPage() {
                 </h2>
               </div>
 
-              <div className="rounded-2xl border border-[#EAEAEA] bg-white p-5">
+              <div className="min-w-0 rounded-2xl border border-[#EAEAEA] bg-white p-4 sm:p-5">
                 <p className="text-sm text-[#737373]">Total Amount Paid</p>
 
-                <h2 className="mt-2 text-2xl font-bold text-[#F28C28]">
+                <h2 className="mt-2 break-words text-xl font-bold text-[#F28C28] sm:text-2xl">
                   {formatAmount(totalPaid)}
                 </h2>
               </div>
             </div>
 
+            {/* Stripe Payment Form */}
             {selectedBooking && clientSecret && (
-              <div className="mb-6 rounded-2xl border border-[#F28C28]/30 bg-white p-5 sm:p-7">
-                <h2 className="text-xl font-bold text-[#252525]">
+              <div className="mb-6 min-w-0 rounded-2xl border border-[#F28C28]/30 bg-white p-4 sm:p-7">
+                <h2 className="text-lg font-bold text-[#252525] sm:text-xl">
                   Complete Your Payment
                 </h2>
 
-                <p className="mt-2 text-sm text-[#737373]">
+                <p className="mt-2 break-words text-sm text-[#737373]">
                   {selectedBooking.packageName}
                 </p>
 
-                <p className="mt-3 text-2xl font-bold text-[#F28C28]">
+                <p className="mt-3 break-words text-xl font-bold text-[#F28C28] sm:text-2xl">
                   {formatAmount(selectedBooking.totalAmount)}
                 </p>
 
-                <div className="mt-5 border-t border-[#EAEAEA] pt-5">
+                <div className="mt-5 min-w-0 border-t border-[#EAEAEA] pt-5">
                   <Elements
                     key={clientSecret}
                     stripe={stripePromise}
@@ -459,6 +471,7 @@ export default function CustomerPaymentsPage() {
               </div>
             )}
 
+            {/* Payment Filters */}
             <div className="mb-6 overflow-x-auto rounded-xl border border-[#EAEAEA] bg-white p-2">
               <div className="flex min-w-max gap-2">
                 {filters.map(filter => (
@@ -466,7 +479,7 @@ export default function CustomerPaymentsPage() {
                     key={filter}
                     type="button"
                     onClick={() => setActiveFilter(filter)}
-                    className={`rounded-lg px-4 py-2.5 text-sm font-medium transition ${
+                    className={`rounded-lg px-3 py-2.5 text-xs font-medium transition sm:px-4 sm:text-sm ${
                       activeFilter === filter
                         ? 'bg-[#F28C28] text-white'
                         : 'text-[#737373] hover:bg-[#FFF4E8] hover:text-[#F28C28]'
@@ -478,15 +491,18 @@ export default function CustomerPaymentsPage() {
               </div>
             </div>
 
+            {/* Loading / Error / Empty / Payment List */}
             {loading ? (
-              <div className="flex min-h-[250px] items-center justify-center rounded-2xl border border-[#EAEAEA] bg-white">
+              <div className="flex min-h-[250px] items-center justify-center rounded-2xl border border-[#EAEAEA] bg-white px-4">
                 <p className="text-sm text-[#737373]">
                   Loading payment history...
                 </p>
               </div>
             ) : error ? (
-              <div className="rounded-2xl border border-red-200 bg-white p-8 text-center">
-                <p className="font-semibold text-red-600">{error}</p>
+              <div className="rounded-2xl border border-red-200 bg-white p-6 text-center sm:p-8">
+                <p className="break-words font-semibold text-red-600">
+                  {error}
+                </p>
 
                 <button
                   type="button"
@@ -521,21 +537,22 @@ export default function CustomerPaymentsPage() {
             ) : (
               <div className="space-y-4">
                 {filteredBookings.map(booking => (
-                  <div
+                  <article
                     key={booking._id}
-                    className="rounded-2xl border border-[#EAEAEA] bg-white p-5"
+                    className="min-w-0 rounded-2xl border border-[#EAEAEA] bg-white p-4 sm:p-5"
                   >
-                    <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-                      <div>
-                        <h3 className="text-lg font-bold text-[#252525]">
+                    <div className="flex min-w-0 flex-col justify-between gap-4 sm:flex-row sm:items-start">
+                      {/* Booking Information */}
+                      <div className="min-w-0 flex-1">
+                        <h3 className="break-words text-lg font-bold text-[#252525]">
                           {booking.packageName}
                         </h3>
 
-                        <p className="mt-2 text-sm text-[#737373]">
+                        <p className="mt-2 break-words text-sm text-[#737373]">
                           Event: {formatDate(booking.eventDate)}
                         </p>
 
-                        <p className="mt-1 text-sm text-[#737373]">
+                        <p className="mt-1 break-words text-sm text-[#737373]">
                           Location: {booking.eventLocation}
                         </p>
 
@@ -544,13 +561,14 @@ export default function CustomerPaymentsPage() {
                         </p>
                       </div>
 
-                      <div className="sm:text-right">
-                        <p className="text-xl font-bold text-[#F28C28]">
+                      {/* Amount and Status */}
+                      <div className="flex shrink-0 flex-row items-center justify-between gap-3 border-t border-gray-100 pt-3 sm:flex-col sm:items-end sm:border-0 sm:pt-0 sm:text-right">
+                        <p className="break-words text-lg font-bold text-[#F28C28] sm:text-xl">
                           {formatAmount(booking.totalAmount)}
                         </p>
 
                         <span
-                          className={`mt-2 inline-flex rounded-full px-3 py-1 text-xs font-semibold ${getPaymentStyle(
+                          className={`inline-flex shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${getPaymentStyle(
                             booking.paymentStatus,
                           )}`}
                         >
@@ -559,14 +577,16 @@ export default function CustomerPaymentsPage() {
                       </div>
                     </div>
 
+                    {/* Transaction ID */}
                     {booking.transactionId && (
-                      <p className="mt-4 break-all text-xs text-[#737373]">
+                      <p className="mt-4 break-all text-xs leading-5 text-[#737373]">
                         Transaction ID: {booking.transactionId}
                       </p>
                     )}
 
-                    <div className="mt-5 flex flex-col gap-3 border-t border-[#EAEAEA] pt-4 sm:flex-row sm:items-center sm:justify-between">
-                      <p className="text-xs text-[#737373]">
+                    {/* Booking ID and Pay Button */}
+                    <div className="mt-5 flex min-w-0 flex-col gap-3 border-t border-[#EAEAEA] pt-4 sm:flex-row sm:items-center sm:justify-between">
+                      <p className="break-all text-xs leading-5 text-[#737373]">
                         Booking ID: {booking._id}
                       </p>
 
@@ -577,7 +597,7 @@ export default function CustomerPaymentsPage() {
                             type="button"
                             disabled={creatingPayment}
                             onClick={() => handleStartPayment(booking)}
-                            className="rounded-xl bg-[#F28C28] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#DB7414] disabled:cursor-not-allowed disabled:opacity-60"
+                            className="w-full shrink-0 rounded-xl bg-[#F28C28] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#DB7414] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
                           >
                             {creatingPayment
                               ? 'Preparing Payment...'
@@ -585,7 +605,7 @@ export default function CustomerPaymentsPage() {
                           </button>
                         )}
                     </div>
-                  </div>
+                  </article>
                 ))}
               </div>
             )}
