@@ -476,14 +476,14 @@ export default function AdminDashboard() {
               </a>
 
               <Link
-                href="/dashboard/manager/packages"
+                href="/dashboard/admin/packages"
                 className="rounded-xl px-3 py-3 text-xs text-gray-600 transition hover:bg-orange-50 hover:text-orange-600 sm:text-sm"
               >
                 📦 Package Management
               </Link>
 
               <Link
-                href="/dashboard/manager/bookings"
+                href="/dashboard/admin/bookings"
                 className="rounded-xl px-3 py-3 text-xs text-gray-600 transition hover:bg-orange-50 hover:text-orange-600 sm:text-sm"
               >
                 📅 Booking Management
@@ -755,7 +755,7 @@ export default function AdminDashboard() {
                     : `${activePackages.length} active packages`}
                 </p>
                 <Link
-                  href="/dashboard/manager/packages"
+                  href="/dashboard/admin/packages"
                   className="mt-4 inline-block text-sm font-semibold text-orange-600 hover:underline"
                 >
                   Manage Packages →
