@@ -490,7 +490,7 @@ export default function AdminDashboard() {
               </Link>
 
               <Link
-                href="/dashboard/manager/payments"
+                href="/dashboard/admin/transactions"
                 className="rounded-xl px-3 py-3 text-xs text-gray-600 transition hover:bg-orange-50 hover:text-orange-600 sm:text-sm"
               >
                 💳 Payment Overview
