@@ -1,6 +1,8 @@
+'use client';
+
+import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { cacheLife } from 'next/cache';
 
 type CateringPackage = {
   _id: string;
@@ -12,32 +14,44 @@ type CateringPackage = {
   minGuests: number;
 };
 
-async function getFeaturedPackages(): Promise<CateringPackage[]> {
-  'use cache';
+type PackageResponse = {
+  success: boolean;
+  message?: string;
+  data?: CateringPackage[];
+};
 
-  cacheLife('minutes');
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
-  try {
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+export default function FeaturedPackages() {
+  const [packages, setPackages] = useState<CateringPackage[]>([]);
+  const [loading, setLoading] = useState(true);
 
-    const response = await fetch(`${apiUrl}/api/packages?page=1&limit=3`);
+  useEffect(() => {
+    const fetchFeaturedPackages = async () => {
+      try {
+        const response = await fetch(`${API_URL}/api/packages?page=1&limit=3`, {
+          cache: 'no-store',
+        });
 
-    if (!response.ok) {
-      console.error('Failed to fetch featured packages');
-      return [];
-    }
+        const result: PackageResponse = await response.json();
 
-    const result = await response.json();
+        if (!response.ok || !result.success) {
+          throw new Error(
+            result.message || 'Failed to fetch featured packages',
+          );
+        }
 
-    return Array.isArray(result.data) ? result.data : [];
-  } catch (error) {
-    console.error('Featured packages API error:', error);
-    return [];
-  }
-}
+        setPackages(Array.isArray(result.data) ? result.data : []);
+      } catch (error) {
+        console.error('Featured packages API error:', error);
+        setPackages([]);
+      } finally {
+        setLoading(false);
+      }
+    };
 
-export default async function FeaturedPackages() {
-  const packages = await getFeaturedPackages();
+    void fetchFeaturedPackages();
+  }, []);
 
   return (
     <section className="section-padding">
@@ -57,7 +71,23 @@ export default async function FeaturedPackages() {
           </p>
         </div>
 
-        {packages.length > 0 ? (
+        {loading ? (
+          <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 3 }).map((_, index) => (
+              <div
+                key={index}
+                className="animate-pulse overflow-hidden rounded-2xl bg-white"
+              >
+                <div className="h-60 bg-gray-200" />
+                <div className="space-y-3 p-6">
+                  <div className="h-4 w-1/3 rounded bg-gray-200" />
+                  <div className="h-6 w-2/3 rounded bg-gray-200" />
+                  <div className="h-12 rounded bg-gray-100" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : packages.length > 0 ? (
           <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
             {packages.map(item => (
               <article
