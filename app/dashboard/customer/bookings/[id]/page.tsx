@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -95,7 +95,7 @@ function getMenuItemName(item: SavedMenuItem): string {
   return typeof item === 'string' ? item : item.name;
 }
 
-export default function CustomerBookingDetailsPage() {
+function CustomerBookingDetailsContent() {
   const params = useParams();
   const router = useRouter();
   const bookingId = params.id as string;
@@ -424,5 +424,19 @@ export default function CustomerBookingDetailsPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function CustomerBookingDetailsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-[60vh] items-center justify-center">
+          <p className="text-sm text-gray-500">Loading booking details...</p>
+        </div>
+      }
+    >
+      <CustomerBookingDetailsContent />
+    </Suspense>
   );
 }
