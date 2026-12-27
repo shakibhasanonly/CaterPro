@@ -1,83 +1,128 @@
+'use client';
+
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 
-const categories = [
-  {
-    name: 'Wedding Catering',
-    description: 'Make your special day memorable with delicious food.',
-    icon: '💍',
-    value: 'Wedding',
-  },
-  {
-    name: 'Corporate Events',
-    description: 'Professional catering for meetings and business events.',
-    icon: '🏢',
-    value: 'Corporate',
-  },
-  {
-    name: 'Birthday Parties',
-    description: 'Celebrate birthdays with food everyone will love.',
-    icon: '🎂',
-    value: 'Birthday',
-  },
-  {
-    name: 'Outdoor Events',
-    description: 'Enjoy great food at your outdoor celebrations.',
-    icon: '🌳',
-    value: 'Outdoor',
-  },
-  {
-    name: 'Family Gatherings',
-    description: 'Bring everyone together with delightful meals.',
-    icon: '👨‍👩‍👧‍👦',
-    value: 'Family',
-  },
-];
+type Category = {
+  _id: string;
+  name: string;
+  description: string;
+  image?: string;
+  icon?: string;
+};
+
+type CategoryResponse = {
+  success: boolean;
+  message?: string;
+  data?: Category[];
+};
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+
+const displayNames: Record<string, string> = {
+  Wedding: 'Wedding Catering',
+  Corporate: 'Corporate Events',
+  Birthday: 'Birthday Parties',
+  Outdoor: 'Outdoor Events',
+  Family: 'Family Gatherings',
+};
 
 export default function PopularCategories() {
-  return (
-    <section className="section-padding bg-white">
-      <div className="container-shell">
-        <div className="text-center">
-          <p className="text-sm font-bold uppercase tracking-[3px] text-[#F28C28]">
-            Find Your Perfect Catering
-          </p>
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
 
-          <h2 className="mt-3 text-3xl font-bold md:text-4xl">
-            Popular Categories
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const response = await fetch(`${API_URL}/api/categories`, {
+          cache: 'no-store',
+        });
+
+        const result: CategoryResponse = await response.json();
+
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || 'Failed to fetch categories');
+        }
+
+        setCategories(Array.isArray(result.data) ? result.data : []);
+      } catch (err) {
+        console.error('Categories fetch error:', err);
+        setError(true);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    void fetchCategories();
+  }, []);
+
+  return (
+    <section className="bg-[#FAFCFE] py-16 md:py-20">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="mb-10 text-center">
+          <span className="text-sm font-semibold uppercase tracking-[0.2em] text-[#C47B32]">
+            Explore Our Services
+          </span>
+
+          <h2 className="mt-3 text-3xl font-bold text-[#173B57] md:text-4xl">
+            Popular Catering Categories
           </h2>
 
-          <p className="mx-auto mt-4 max-w-xl leading-7 text-[#737373]">
-            Whatever the occasion, find catering services that perfectly match
-            your event.
+          <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-gray-600 md:text-base">
+            Discover catering services for every special occasion and
+            celebration.
           </p>
         </div>
 
-        <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {categories.map(category => (
-            <Link
-              key={category.value}
-              href={`/packages?category=${encodeURIComponent(category.value)}`}
-              className="group rounded-2xl border border-[#EAEAEA] bg-white p-7 transition duration-300 hover:-translate-y-1 hover:border-[#F28C28] hover:shadow-lg"
-            >
-              <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-[#FFF4E8] text-3xl transition duration-300 group-hover:bg-[#F28C28]">
-                {category.icon}
+        {loading ? (
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-5">
+            {Array.from({ length: 5 }).map((_, index) => (
+              <div
+                key={index}
+                className="animate-pulse rounded-2xl border border-gray-100 bg-white p-6"
+              >
+                <div className="mx-auto h-14 w-14 rounded-full bg-gray-200" />
+                <div className="mx-auto mt-5 h-5 w-3/4 rounded bg-gray-200" />
+                <div className="mt-3 h-12 rounded bg-gray-100" />
               </div>
+            ))}
+          </div>
+        ) : error ? (
+          <p className="rounded-xl bg-white p-6 text-center text-sm text-red-500">
+            Categories could not be loaded. Please try again later.
+          </p>
+        ) : categories.length === 0 ? (
+          <p className="rounded-xl bg-white p-6 text-center text-sm text-gray-500">
+            No catering categories are available right now.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-5">
+            {categories.map(category => (
+              <Link
+                key={category._id}
+                href={`/packages?category=${encodeURIComponent(category.name)}`}
+                className="group rounded-2xl border border-gray-100 bg-white p-6 text-center shadow-sm transition duration-300 hover:-translate-y-1 hover:border-[#F28C28]/40 hover:shadow-lg"
+              >
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#FFF4E8] text-3xl transition duration-300 group-hover:bg-[#F28C28]">
+                  {category.icon || '🍽️'}
+                </div>
 
-              <h3 className="mt-5 text-xl font-bold transition-colors group-hover:text-[#F28C28]">
-                {category.name}
-              </h3>
+                <h3 className="mt-5 text-lg font-bold text-[#173B57] transition group-hover:text-[#C47B32]">
+                  {displayNames[category.name] || category.name}
+                </h3>
 
-              <p className="mt-3 text-sm leading-7 text-[#737373]">
-                {category.description}
-              </p>
+                <p className="mt-3 text-sm leading-6 text-gray-500">
+                  {category.description}
+                </p>
 
-              <span className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#F28C28]">
-                Explore Packages
-                <span aria-hidden="true">→</span>
-              </span>
-            </Link>
-          ))}
-        </div>
+                <span className="mt-5 inline-block text-sm font-semibold text-[#C47B32]">
+                  Explore Packages →
+                </span>
+              </Link>
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );
