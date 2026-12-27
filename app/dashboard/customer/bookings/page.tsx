@@ -18,7 +18,7 @@ interface Booking {
   guestCount: number;
   specialInstructions?: string;
   totalAmount: number;
-  bookingStatus: 'pending' | 'confirmed' | 'rejected';
+  bookingStatus: 'pending' | 'confirmed' | 'rejected' | 'cancelled';
   eventStatus: string;
   paymentStatus: string;
   createdAt: string;
@@ -30,19 +30,20 @@ const filters = [
   'Confirmed',
   'Completed',
   'Rejected',
+  'Cancelled',
 ];
 
-const API_URL = 'http://localhost:5000';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
 export default function CustomerBookingsPage() {
   const router = useRouter();
-
   const { data: session, isPending } = authClient.useSession();
 
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [activeFilter, setActiveFilter] = useState('All Bookings');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
 
   const getBookings = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -106,6 +107,51 @@ export default function CustomerBookingsPage() {
     return () => controller.abort();
   }, [session, isPending, router, getBookings]);
 
+  const handleCancelBooking = async (bookingId: string) => {
+    const confirmed = window.confirm(
+      'Are you sure you want to cancel this pending booking?',
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setCancellingId(bookingId);
+
+      const { data, error: tokenError } = await authClient.token();
+
+      if (tokenError || !data?.token) {
+        throw new Error('Session expired. Please login again.');
+      }
+
+      const response = await fetch(
+        `${API_URL}/api/bookings/${bookingId}/cancel`,
+        {
+          method: 'PATCH',
+          headers: {
+            Authorization: `Bearer ${data.token}`,
+          },
+        },
+      );
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || 'Failed to cancel booking.');
+      }
+
+      toast.success('Booking cancelled successfully!');
+      await getBookings();
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : 'Something went wrong while cancelling booking.',
+      );
+    } finally {
+      setCancellingId(null);
+    }
+  };
+
   const filteredBookings = bookings.filter(booking => {
     if (activeFilter === 'All Bookings') return true;
 
@@ -119,10 +165,15 @@ export default function CustomerBookingsPage() {
   const getStatusStyle = (status: string) => {
     switch (status) {
       case 'confirmed':
+      case 'paid':
         return 'bg-green-100 text-green-700';
 
       case 'rejected':
+      case 'failed':
         return 'bg-red-100 text-red-700';
+
+      case 'cancelled':
+        return 'bg-gray-100 text-gray-700';
 
       case 'completed':
         return 'bg-blue-100 text-blue-700';
@@ -132,12 +183,6 @@ export default function CustomerBookingsPage() {
 
       case 'in_progress':
         return 'bg-purple-100 text-purple-700';
-
-      case 'paid':
-        return 'bg-green-100 text-green-700';
-
-      case 'failed':
-        return 'bg-red-100 text-red-700';
 
       default:
         return 'bg-yellow-100 text-yellow-700';
@@ -180,7 +225,6 @@ export default function CustomerBookingsPage() {
     <main className="min-h-screen overflow-x-hidden bg-[#FFF9F3]">
       <div className="container-shell py-6 sm:py-8 md:py-10">
         <div className="grid min-w-0 gap-5 lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-6">
-          {/* Sidebar */}
           <aside className="h-fit min-w-0 rounded-2xl border border-[#EAEAEA] bg-white p-4 sm:p-5">
             <h2 className="mb-5 text-lg font-bold text-[#252525]">
               Customer Dashboard
@@ -217,9 +261,7 @@ export default function CustomerBookingsPage() {
             </nav>
           </aside>
 
-          {/* Main Content */}
           <section className="min-w-0">
-            {/* Page Header */}
             <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div className="min-w-0">
                 <p className="mb-1 text-sm font-medium text-[#F28C28]">
@@ -257,13 +299,9 @@ export default function CustomerBookingsPage() {
               </div>
             </div>
 
-            {/* Booking Summary */}
             <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
               {[
-                {
-                  label: 'Total Bookings',
-                  value: bookings.length,
-                },
+                { label: 'Total Bookings', value: bookings.length },
                 {
                   label: 'Pending',
                   value: bookings.filter(b => b.bookingStatus === 'pending')
@@ -295,7 +333,6 @@ export default function CustomerBookingsPage() {
               ))}
             </div>
 
-            {/* Booking Filters */}
             <div className="mb-6 overflow-x-auto rounded-xl border border-[#EAEAEA] bg-white p-2">
               <div className="flex min-w-max gap-2">
                 {filters.map(filter => (
@@ -315,7 +352,6 @@ export default function CustomerBookingsPage() {
               </div>
             </div>
 
-            {/* Loading State */}
             {loading && (
               <div className="space-y-4">
                 {[1, 2].map(item => (
@@ -327,7 +363,6 @@ export default function CustomerBookingsPage() {
               </div>
             )}
 
-            {/* Error State */}
             {!loading && error && (
               <div className="rounded-2xl border border-red-200 bg-white px-5 py-12 text-center">
                 <h2 className="text-xl font-bold text-[#252525]">
@@ -349,7 +384,6 @@ export default function CustomerBookingsPage() {
               </div>
             )}
 
-            {/* Empty State */}
             {!loading && !error && bookings.length === 0 && (
               <div className="flex min-h-[350px] flex-col items-center justify-center rounded-2xl border border-[#EAEAEA] bg-white px-5 py-12 text-center">
                 <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-[#FFF4E8] text-3xl">
@@ -374,7 +408,6 @@ export default function CustomerBookingsPage() {
               </div>
             )}
 
-            {/* Filter Empty State */}
             {!loading &&
               !error &&
               bookings.length > 0 &&
@@ -392,7 +425,6 @@ export default function CustomerBookingsPage() {
                 </div>
               )}
 
-            {/* Booking List */}
             {!loading && !error && filteredBookings.length > 0 && (
               <div className="space-y-5">
                 {filteredBookings.map(booking => (
@@ -401,7 +433,6 @@ export default function CustomerBookingsPage() {
                     className="min-w-0 overflow-hidden rounded-2xl border border-[#EAEAEA] bg-white"
                   >
                     <div className="grid min-w-0 gap-4 p-4 sm:grid-cols-[180px_minmax(0,1fr)] sm:gap-5 sm:p-6">
-                      {/* Package Image */}
                       <div className="relative h-44 w-full overflow-hidden rounded-xl bg-[#FFF4E8] sm:h-full sm:min-h-[180px]">
                         {booking.packageImage ? (
                           <Image
@@ -418,7 +449,6 @@ export default function CustomerBookingsPage() {
                         )}
                       </div>
 
-                      {/* Booking Information */}
                       <div className="min-w-0">
                         <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
                           <div className="min-w-0 flex-1">
@@ -438,11 +468,9 @@ export default function CustomerBookingsPage() {
                           </span>
                         </div>
 
-                        {/* Booking Details */}
                         <div className="mt-5 grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
                           <div className="min-w-0">
                             <p className="text-[#737373]">Event Date</p>
-
                             <p className="mt-1 break-words font-semibold text-[#252525]">
                               {formatDate(booking.eventDate)}
                             </p>
@@ -450,7 +478,6 @@ export default function CustomerBookingsPage() {
 
                           <div className="min-w-0">
                             <p className="text-[#737373]">Event Location</p>
-
                             <p className="mt-1 break-words font-semibold text-[#252525]">
                               {booking.eventLocation}
                             </p>
@@ -458,7 +485,6 @@ export default function CustomerBookingsPage() {
 
                           <div>
                             <p className="text-[#737373]">Number of Guests</p>
-
                             <p className="mt-1 font-semibold text-[#252525]">
                               {booking.guestCount}
                             </p>
@@ -466,14 +492,12 @@ export default function CustomerBookingsPage() {
 
                           <div>
                             <p className="text-[#737373]">Total Amount</p>
-
                             <p className="mt-1 font-bold text-[#F28C28]">
                               {formatAmount(booking.totalAmount)}
                             </p>
                           </div>
                         </div>
 
-                        {/* Event and Payment Status */}
                         <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 border-t border-[#EAEAEA] pt-4">
                           <span className="break-words text-xs text-[#737373]">
                             Event:{' '}
@@ -488,6 +512,28 @@ export default function CustomerBookingsPage() {
                               {formatStatus(booking.paymentStatus)}
                             </strong>
                           </span>
+                        </div>
+
+                        <div className="mt-5 flex flex-wrap gap-3">
+                          <Link
+                            href={`/dashboard/customer/bookings/${booking._id}`}
+                            className="inline-flex items-center justify-center rounded-lg bg-[#173B57] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#102D43]"
+                          >
+                            View Details
+                          </Link>
+
+                          {booking.bookingStatus === 'pending' && (
+                            <button
+                              type="button"
+                              onClick={() => handleCancelBooking(booking._id)}
+                              disabled={cancellingId === booking._id}
+                              className="inline-flex items-center justify-center rounded-lg border border-red-200 bg-white px-4 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              {cancellingId === booking._id
+                                ? 'Cancelling...'
+                                : 'Cancel Booking'}
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>
