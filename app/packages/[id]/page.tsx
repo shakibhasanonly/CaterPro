@@ -1,12 +1,20 @@
 'use client';
 
 import { Suspense, type FormEvent, use, useEffect, useState } from 'react';
-
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { authClient } from '@/lib/auth-client';
+
+interface MenuItem {
+  name: string;
+  description: string;
+  category: string;
+  image?: string;
+}
+
+type SavedMenuItem = string | MenuItem;
 
 interface CateringPackage {
   _id: string;
@@ -16,7 +24,7 @@ interface CateringPackage {
   image: string;
   pricePerPerson: number;
   minGuests: number;
-  menuItems: string[];
+  menuItems: SavedMenuItem[];
   additionalInfo?: string;
   isActive: boolean;
 }
@@ -34,7 +42,6 @@ function PackageDetailsContent({ params }: PageProps) {
   const { data: session, isPending } = authClient.useSession();
 
   const [packageData, setPackageData] = useState<CateringPackage | null>(null);
-
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
@@ -44,7 +51,6 @@ function PackageDetailsContent({ params }: PageProps) {
   const [guestCount, setGuestCount] = useState(0);
   const [specialInstructions, setSpecialInstructions] = useState('');
 
-  // Set minimum event date after hydration
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const tomorrow = new Date();
@@ -62,7 +68,6 @@ function PackageDetailsContent({ params }: PageProps) {
     return () => window.clearTimeout(timer);
   }, []);
 
-  // Fetch package details
   useEffect(() => {
     const controller = new AbortController();
 
@@ -100,7 +105,6 @@ function PackageDetailsContent({ params }: PageProps) {
     return () => controller.abort();
   }, [id]);
 
-  // Get authentication token
   const getToken = async () => {
     const { data, error } = await authClient.token();
 
@@ -111,10 +115,8 @@ function PackageDetailsContent({ params }: PageProps) {
     return data.token;
   };
 
-  // Calculate estimated amount
   const estimatedAmount = (packageData?.pricePerPerson || 0) * guestCount;
 
-  // Submit booking request
   const handleBooking = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
@@ -166,7 +168,6 @@ function PackageDetailsContent({ params }: PageProps) {
       }
 
       toast.success('Booking request submitted successfully!');
-
       router.push('/dashboard/customer/bookings');
     } catch (error) {
       toast.error(
@@ -179,7 +180,6 @@ function PackageDetailsContent({ params }: PageProps) {
     }
   };
 
-  // Loading state
   if (loading || isPending) {
     return (
       <main className="container-shell section-padding">
@@ -192,7 +192,6 @@ function PackageDetailsContent({ params }: PageProps) {
     );
   }
 
-  // Not found state
   if (!packageData) {
     return (
       <main className="container-shell section-padding text-center">
@@ -219,7 +218,6 @@ function PackageDetailsContent({ params }: PageProps) {
       </Link>
 
       <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-2">
-        {/* Package Information */}
         <div>
           <div className="relative h-72 overflow-hidden rounded-2xl bg-[#FFF4E8] sm:h-96">
             {packageData.image ? (
@@ -254,7 +252,6 @@ function PackageDetailsContent({ params }: PageProps) {
             <div className="mt-6 grid grid-cols-2 gap-4">
               <div className="surface-card p-5">
                 <p className="text-sm text-gray-500">Price Per Person</p>
-
                 <p className="mt-2 text-2xl font-bold text-[#F28C28]">
                   ৳{packageData.pricePerPerson.toLocaleString('en-BD')}
                 </p>
@@ -262,7 +259,6 @@ function PackageDetailsContent({ params }: PageProps) {
 
               <div className="surface-card p-5">
                 <p className="text-sm text-gray-500">Minimum Guests</p>
-
                 <p className="mt-2 text-2xl font-bold text-[#252525]">
                   {packageData.minGuests}
                 </p>
@@ -270,27 +266,62 @@ function PackageDetailsContent({ params }: PageProps) {
             </div>
           </div>
 
-          {/* Menu */}
+          {/* Menu Items */}
           <div className="surface-card mt-8 p-6">
             <h2 className="text-xl font-bold text-[#252525]">
               Menu Highlights
             </h2>
 
             {packageData.menuItems?.length ? (
-              <ul className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {packageData.menuItems.map((item, index) => (
-                  <li
-                    key={`${item}-${index}`}
-                    className="flex items-center gap-3 text-gray-600"
+                  <article
+                    key={`${typeof item === 'string' ? item : item.name}-${index}`}
+                    className="overflow-hidden rounded-xl border border-gray-100 bg-white"
                   >
-                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#FFF4E8] text-sm text-[#F28C28]">
-                      ✓
-                    </span>
+                    {typeof item !== 'string' && item.image && (
+                      <div className="relative h-40 bg-[#FFF4E8]">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={item.image}
+                          alt={item.name}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                    )}
 
-                    {item}
-                  </li>
+                    <div className="p-4">
+                      <div className="flex items-start gap-3">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#FFF4E8] text-sm text-[#F28C28]">
+                          ✓
+                        </span>
+
+                        <div className="min-w-0">
+                          <h3 className="font-semibold text-[#252525]">
+                            {typeof item === 'string' ? item : item.name}
+                          </h3>
+
+                          {typeof item !== 'string' && (
+                            <>
+                              {item.category && (
+                                <p className="mt-1 text-xs font-semibold text-[#DB7414]">
+                                  {item.category}
+                                </p>
+                              )}
+
+                              {item.description && (
+                                <p className="mt-2 text-sm leading-6 text-gray-600">
+                                  {item.description}
+                                </p>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </article>
                 ))}
-              </ul>
+              </div>
             ) : (
               <p className="mt-4 text-gray-500">
                 No menu information available.
@@ -411,7 +442,6 @@ function PackageDetailsContent({ params }: PageProps) {
               />
             </div>
 
-            {/* Estimated Amount */}
             <div className="rounded-xl bg-[#FFF4E8] p-5">
               <p className="text-sm font-medium text-gray-600">
                 Estimated Total Amount
@@ -446,7 +476,6 @@ function PackageDetailsContent({ params }: PageProps) {
   );
 }
 
-// Suspense boundary for Next.js 16 runtime params
 export default function PackageDetailsPage({ params }: PageProps) {
   return (
     <Suspense

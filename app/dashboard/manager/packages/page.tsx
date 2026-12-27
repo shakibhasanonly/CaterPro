@@ -6,6 +6,15 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { authClient } from '@/lib/auth-client';
 
+interface MenuItem {
+  name: string;
+  description: string;
+  category: string;
+  image?: string;
+}
+
+type SavedMenuItem = string | MenuItem;
+
 interface CateringPackage {
   _id: string;
   name: string;
@@ -14,10 +23,17 @@ interface CateringPackage {
   image: string;
   pricePerPerson: number;
   minGuests: number;
-  menuItems: string[];
+  menuItems: SavedMenuItem[];
   additionalInfo?: string;
   isActive: boolean;
   createdAt?: string;
+}
+
+interface MenuItemForm {
+  name: string;
+  description: string;
+  category: string;
+  image: string;
 }
 
 const API_URL = 'http://localhost:5000';
@@ -29,8 +45,14 @@ const emptyForm = {
   image: '',
   pricePerPerson: '',
   minGuests: '',
-  menuItems: '',
   additionalInfo: '',
+};
+
+const emptyMenuItem: MenuItemForm = {
+  name: '',
+  description: '',
+  category: '',
+  image: '',
 };
 
 export default function ManagerPackagesPage() {
@@ -43,6 +65,7 @@ export default function ManagerPackagesPage() {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
+  const [menuItems, setMenuItems] = useState<MenuItemForm[]>([]);
 
   const getToken = async () => {
     const { data, error } = await authClient.token();
@@ -100,6 +123,7 @@ export default function ManagerPackagesPage() {
 
   const resetForm = () => {
     setForm(emptyForm);
+    setMenuItems([]);
     setEditingId(null);
     setShowForm(false);
   };
@@ -114,12 +138,51 @@ export default function ManagerPackagesPage() {
       image: item.image,
       pricePerPerson: String(item.pricePerPerson),
       minGuests: String(item.minGuests),
-      menuItems: item.menuItems.join('\n'),
       additionalInfo: item.additionalInfo || '',
     });
 
+    // Convert legacy string items into editable form rows.
+    // Existing descriptions and categories are not invented.
+    setMenuItems(
+      item.menuItems.map(menu =>
+        typeof menu === 'string'
+          ? {
+              name: menu,
+              description: '',
+              category: '',
+              image: '',
+            }
+          : {
+              name: menu.name || '',
+              description: menu.description || '',
+              category: menu.category || '',
+              image: menu.image || '',
+            },
+      ),
+    );
+
     setShowForm(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const updateMenuItem = (
+    index: number,
+    field: keyof MenuItemForm,
+    value: string,
+  ) => {
+    setMenuItems(current =>
+      current.map((item, itemIndex) =>
+        itemIndex === index ? { ...item, [field]: value } : item,
+      ),
+    );
+  };
+
+  const addMenuItem = () => {
+    setMenuItems(current => [...current, { ...emptyMenuItem }]);
+  };
+
+  const removeMenuItem = (index: number) => {
+    setMenuItems(current => current.filter((_, i) => i !== index));
   };
 
   // CREATE / UPDATE PACKAGE
@@ -131,11 +194,6 @@ export default function ManagerPackagesPage() {
 
       const price = Number(form.pricePerPerson);
       const minGuests = Number(form.minGuests);
-
-      const menuItems = form.menuItems
-        .split('\n')
-        .map(item => item.trim())
-        .filter(Boolean);
 
       if (!form.name.trim()) {
         throw new Error('Please enter package name.');
@@ -161,6 +219,31 @@ export default function ManagerPackagesPage() {
         throw new Error('Please add at least one menu item.');
       }
 
+      const normalizedMenuItems = menuItems.map((item, index) => {
+        if (!item.name.trim()) {
+          throw new Error(`Please enter the name of menu item ${index + 1}.`);
+        }
+
+        if (!item.description.trim()) {
+          throw new Error(
+            `Please enter the description of menu item ${index + 1}.`,
+          );
+        }
+
+        if (!item.category.trim()) {
+          throw new Error(
+            `Please enter the category of menu item ${index + 1}.`,
+          );
+        }
+
+        return {
+          name: item.name.trim(),
+          description: item.description.trim(),
+          category: item.category.trim(),
+          ...(item.image.trim() ? { image: item.image.trim() } : {}),
+        };
+      });
+
       const token = await getToken();
 
       const payload = {
@@ -170,7 +253,7 @@ export default function ManagerPackagesPage() {
         image: form.image.trim(),
         pricePerPerson: price,
         minGuests,
-        menuItems,
+        menuItems: normalizedMenuItems,
         additionalInfo: form.additionalInfo.trim(),
       };
 
@@ -313,6 +396,14 @@ export default function ManagerPackagesPage() {
         err instanceof Error ? err.message : 'Failed to delete package',
       );
     }
+  };
+
+  const renderMenuItem = (menu: SavedMenuItem) => {
+    if (typeof menu === 'string') {
+      return menu;
+    }
+
+    return menu.name;
   };
 
   const activePackages = packages.filter(item => item.isActive !== false);
@@ -505,21 +596,134 @@ export default function ManagerPackagesPage() {
                 </div>
               </div>
 
-              <div>
-                <label className="mb-2 block text-sm font-semibold text-gray-700">
-                  Menu Items * (one item per line)
-                </label>
+              {/* STRUCTURED MENU ITEMS */}
+              <div className="rounded-xl border border-gray-200 p-4 md:p-5">
+                <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                  <div>
+                    <h3 className="font-bold text-[#252525]">Menu Items *</h3>
+                    <p className="mt-1 text-xs text-gray-500">
+                      Each menu item needs a name, description and category.
+                      Image is optional.
+                    </p>
+                  </div>
 
-                <textarea
-                  required
-                  rows={5}
-                  value={form.menuItems}
-                  onChange={e =>
-                    setForm({ ...form, menuItems: e.target.value })
-                  }
-                  placeholder={'Chicken Roast\nBeef Rezala\nPolao\nSalad'}
-                  className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-[#F28C28]"
-                />
+                  <button
+                    type="button"
+                    onClick={addMenuItem}
+                    className="rounded-lg bg-[#FFF4E8] px-4 py-2 text-sm font-semibold text-[#DB7414] hover:bg-orange-100"
+                  >
+                    + Add Menu Item
+                  </button>
+                </div>
+
+                {menuItems.length === 0 ? (
+                  <div className="rounded-lg border border-dashed border-gray-300 p-6 text-center">
+                    <p className="text-sm text-gray-500">
+                      No menu items added yet.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={addMenuItem}
+                      className="mt-3 text-sm font-semibold text-[#F28C28] hover:underline"
+                    >
+                      Add your first menu item
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {menuItems.map((item, index) => (
+                      <div
+                        key={index}
+                        className="rounded-lg border border-gray-200 bg-[#FAFCFE] p-4"
+                      >
+                        <div className="mb-4 flex items-center justify-between">
+                          <h4 className="text-sm font-bold text-gray-800">
+                            Menu Item {index + 1}
+                          </h4>
+
+                          <button
+                            type="button"
+                            onClick={() => removeMenuItem(index)}
+                            className="rounded-md px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+                          >
+                            Remove
+                          </button>
+                        </div>
+
+                        <div className="grid gap-4 md:grid-cols-2">
+                          <div>
+                            <label className="mb-1.5 block text-xs font-semibold text-gray-700">
+                              Name *
+                            </label>
+                            <input
+                              required
+                              value={item.name}
+                              onChange={e =>
+                                updateMenuItem(index, 'name', e.target.value)
+                              }
+                              placeholder="e.g. Chicken Roast"
+                              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#F28C28]"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="mb-1.5 block text-xs font-semibold text-gray-700">
+                              Category *
+                            </label>
+                            <input
+                              required
+                              value={item.category}
+                              onChange={e =>
+                                updateMenuItem(
+                                  index,
+                                  'category',
+                                  e.target.value,
+                                )
+                              }
+                              placeholder="e.g. Main Course"
+                              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#F28C28]"
+                            />
+                          </div>
+
+                          <div className="md:col-span-2">
+                            <label className="mb-1.5 block text-xs font-semibold text-gray-700">
+                              Description *
+                            </label>
+                            <textarea
+                              required
+                              rows={2}
+                              value={item.description}
+                              onChange={e =>
+                                updateMenuItem(
+                                  index,
+                                  'description',
+                                  e.target.value,
+                                )
+                              }
+                              placeholder="Describe this menu item..."
+                              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#F28C28]"
+                            />
+                          </div>
+
+                          <div className="md:col-span-2">
+                            <label className="mb-1.5 block text-xs font-semibold text-gray-700">
+                              Image URL (Optional)
+                            </label>
+                            <input
+                              type="url"
+                              value={item.image}
+                              onChange={e =>
+                                updateMenuItem(index, 'image', e.target.value)
+                              }
+                              placeholder="https://example.com/menu-item.jpg"
+                              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#F28C28]"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div>
@@ -639,13 +843,20 @@ export default function ManagerPackagesPage() {
                         MENU HIGHLIGHTS
                       </p>
 
-                      <ul className="space-y-1">
+                      <ul className="space-y-2">
                         {item.menuItems.slice(0, 3).map((menu, index) => (
                           <li
                             key={`${item._id}-${index}`}
                             className="text-sm text-gray-600"
                           >
-                            • {menu}
+                            <span className="font-medium">
+                              • {renderMenuItem(menu)}
+                            </span>
+                            {typeof menu !== 'string' && (
+                              <p className="ml-3 mt-1 text-xs text-gray-500">
+                                {menu.category} — {menu.description}
+                              </p>
+                            )}
                           </li>
                         ))}
                       </ul>

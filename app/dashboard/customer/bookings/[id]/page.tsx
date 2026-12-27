@@ -8,6 +8,15 @@ import { authClient } from '@/lib/auth-client';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
+type MenuItem = {
+  name: string;
+  description: string;
+  category: string;
+  image?: string;
+};
+
+type SavedMenuItem = string | MenuItem;
+
 type Booking = {
   _id: string;
   packageId?: string;
@@ -24,7 +33,7 @@ type Booking = {
   bookingStatus?: string;
   eventStatus?: string;
   paymentStatus?: string;
-  menuItems?: string[];
+  menuItems?: SavedMenuItem[];
   specialInstructions?: string;
   createdAt?: string;
   customerName?: string;
@@ -80,6 +89,10 @@ function StatusBadge({ status }: { status?: string }) {
       {formatStatus(status)}
     </span>
   );
+}
+
+function getMenuItemName(item: SavedMenuItem): string {
+  return typeof item === 'string' ? item : item.name;
 }
 
 export default function CustomerBookingDetailsPage() {
@@ -330,13 +343,15 @@ export default function CustomerBookingDetailsPage() {
                 <ul className="mt-4 grid gap-3 sm:grid-cols-2">
                   {booking.menuItems.map((item, index) => (
                     <li
-                      key={`${item}-${index}`}
+                      key={`${getMenuItemName(item)}-${index}`}
                       className="flex items-center gap-3 rounded-lg bg-[#FAFCFE] p-3 text-sm text-gray-700"
                     >
                       <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-orange-100 text-xs font-bold text-orange-600">
                         {index + 1}
                       </span>
-                      {item}
+                      <span className="break-words">
+                        {getMenuItemName(item)}
+                      </span>
                     </li>
                   ))}
                 </ul>

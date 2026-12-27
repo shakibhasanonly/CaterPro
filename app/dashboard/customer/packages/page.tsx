@@ -6,6 +6,15 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { authClient } from '@/lib/auth-client';
 
+interface MenuItem {
+  name: string;
+  description: string;
+  category: string;
+  image?: string;
+}
+
+type SavedMenuItem = string | MenuItem;
+
 interface CateringPackage {
   _id: string;
   name: string;
@@ -14,7 +23,7 @@ interface CateringPackage {
   image: string;
   pricePerPerson: number;
   minGuests: number;
-  menuItems: string[];
+  menuItems: SavedMenuItem[];
   additionalInfo?: string;
   isActive: boolean;
 }
@@ -56,7 +65,6 @@ export default function CustomerPackagesPage() {
     limit: 9,
   });
 
-  // Fetch Packages
   const fetchPackages = useCallback(async () => {
     try {
       setLoading(true);
@@ -125,24 +133,26 @@ export default function CustomerPackagesPage() {
     return () => window.clearTimeout(timer);
   }, [isPending, session, fetchPackages]);
 
-  // Search Handler
   const handleSearch = (value: string) => {
     setSearch(value);
     setPage(1);
   };
 
-  // Category Handler
   const handleCategory = (value: string) => {
     setCategory(value);
     setPage(1);
   };
 
-  // Clear Filters
   const clearFilters = () => {
     setSearch('');
     setCategory('');
     setSort('newest');
     setPage(1);
+  };
+
+  // Supports both legacy string items and structured menu objects.
+  const getMenuItemName = (menu: SavedMenuItem): string => {
+    return typeof menu === 'string' ? menu : menu.name;
   };
 
   if (isPending || !session) {
@@ -197,7 +207,6 @@ export default function CustomerPackagesPage() {
         {/* Search and Filters */}
         <section className="mb-7 rounded-2xl border border-[#F1E8DF] bg-white p-4 shadow-sm sm:mb-8 sm:p-5 md:p-6">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            {/* Search */}
             <div className="min-w-0">
               <label
                 htmlFor="package-search"
@@ -216,7 +225,6 @@ export default function CustomerPackagesPage() {
               />
             </div>
 
-            {/* Category */}
             <div className="min-w-0">
               <label
                 htmlFor="package-category"
@@ -241,7 +249,6 @@ export default function CustomerPackagesPage() {
               </select>
             </div>
 
-            {/* Sorting */}
             <div className="min-w-0">
               <label
                 htmlFor="package-sort"
@@ -396,10 +403,10 @@ export default function CustomerPackagesPage() {
                         <div className="flex flex-wrap gap-2">
                           {item.menuItems.slice(0, 3).map((menu, index) => (
                             <span
-                              key={`${menu}-${index}`}
+                              key={`${getMenuItemName(menu)}-${index}`}
                               className="max-w-full break-words rounded-full bg-[#FFF4E8] px-3 py-1 text-xs text-gray-600"
                             >
-                              {menu}
+                              {getMenuItemName(menu)}
                             </span>
                           ))}
 

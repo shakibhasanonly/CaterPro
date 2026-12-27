@@ -6,6 +6,15 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { authClient } from '@/lib/auth-client';
 
+interface MenuItem {
+  name: string;
+  description: string;
+  category: string;
+  image?: string;
+}
+
+type SavedMenuItem = string | MenuItem;
+
 interface CateringPackage {
   _id: string;
   name: string;
@@ -14,14 +23,28 @@ interface CateringPackage {
   image: string;
   pricePerPerson: number;
   minGuests: number;
-  menuItems: string[];
+  menuItems: SavedMenuItem[];
   additionalInfo?: string;
   isActive: boolean;
   managerId?: string;
   createdAt?: string;
 }
 
+interface MenuItemForm {
+  name: string;
+  description: string;
+  category: string;
+  image: string;
+}
+
 const API_URL = 'http://localhost:5000';
+
+const emptyMenuItem = (): MenuItemForm => ({
+  name: '',
+  description: '',
+  category: '',
+  image: '',
+});
 
 export default function AdminPackagesPage() {
   const router = useRouter();
@@ -44,9 +67,10 @@ export default function AdminPackagesPage() {
     image: '',
     pricePerPerson: '',
     minGuests: '',
-    menuItems: '',
     additionalInfo: '',
   });
+
+  const [menuItems, setMenuItems] = useState<MenuItemForm[]>([emptyMenuItem()]);
 
   const getToken = async () => {
     const { data, error } = await authClient.token();
@@ -138,7 +162,6 @@ export default function AdminPackagesPage() {
   }, [packages, search, categoryFilter, statusFilter]);
 
   const activeCount = packages.filter(item => item.isActive !== false).length;
-
   const archivedCount = packages.filter(item => item.isActive === false).length;
 
   const resetForm = () => {
@@ -151,9 +174,10 @@ export default function AdminPackagesPage() {
       image: '',
       pricePerPerson: '',
       minGuests: '',
-      menuItems: '',
       additionalInfo: '',
     });
+
+    setMenuItems([emptyMenuItem()]);
   };
 
   const handleEdit = (item: CateringPackage) => {
@@ -166,11 +190,50 @@ export default function AdminPackagesPage() {
       image: item.image,
       pricePerPerson: String(item.pricePerPerson),
       minGuests: String(item.minGuests),
-      menuItems: item.menuItems.join('\n'),
       additionalInfo: item.additionalInfo || '',
     });
 
+    setMenuItems(
+      item.menuItems?.length
+        ? item.menuItems.map(menu =>
+            typeof menu === 'string'
+              ? {
+                  name: menu,
+                  description: '',
+                  category: '',
+                  image: '',
+                }
+              : {
+                  name: menu.name || '',
+                  description: menu.description || '',
+                  category: menu.category || '',
+                  image: menu.image || '',
+                },
+          )
+        : [emptyMenuItem()],
+    );
+
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const updateMenuItem = (
+    index: number,
+    field: keyof MenuItemForm,
+    value: string,
+  ) => {
+    setMenuItems(current =>
+      current.map((item, itemIndex) =>
+        itemIndex === index ? { ...item, [field]: value } : item,
+      ),
+    );
+  };
+
+  const addMenuItem = () => {
+    setMenuItems(current => [...current, emptyMenuItem()]);
+  };
+
+  const removeMenuItem = (index: number) => {
+    setMenuItems(current => current.filter((_, i) => i !== index));
   };
 
   const handleUpdate = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -184,13 +247,12 @@ export default function AdminPackagesPage() {
       const price = Number(form.pricePerPerson);
       const minGuests = Number(form.minGuests);
 
-      const menuItems = form.menuItems
-        .split('\n')
-        .map(item => item.trim())
-        .filter(Boolean);
-
       if (!form.name.trim() || !form.description.trim()) {
         throw new Error('Package name and description are required.');
+      }
+
+      if (!form.category.trim()) {
+        throw new Error('Package category is required.');
       }
 
       if (!form.image.trim()) {
@@ -209,6 +271,25 @@ export default function AdminPackagesPage() {
         throw new Error('Add at least one menu item.');
       }
 
+      const normalizedMenuItems = menuItems.map((item, index) => {
+        if (
+          !item.name.trim() ||
+          !item.description.trim() ||
+          !item.category.trim()
+        ) {
+          throw new Error(
+            `Menu item ${index + 1}: name, description and category are required.`,
+          );
+        }
+
+        return {
+          name: item.name.trim(),
+          description: item.description.trim(),
+          category: item.category.trim(),
+          ...(item.image.trim() ? { image: item.image.trim() } : {}),
+        };
+      });
+
       const token = await getToken();
 
       const response = await fetch(
@@ -222,11 +303,11 @@ export default function AdminPackagesPage() {
           body: JSON.stringify({
             name: form.name.trim(),
             description: form.description.trim(),
-            category: form.category,
+            category: form.category.trim(),
             image: form.image.trim(),
             pricePerPerson: price,
             minGuests,
-            menuItems,
+            menuItems: normalizedMenuItems,
             additionalInfo: form.additionalInfo.trim(),
           }),
         },
@@ -369,7 +450,6 @@ export default function AdminPackagesPage() {
   return (
     <main className="min-h-screen bg-[#FFF9F3]">
       <div className="container-shell py-8 md:py-12">
-        {/* PAGE HEADER */}
         <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <p className="mb-2 text-sm font-semibold text-[#F28C28]">
@@ -393,7 +473,6 @@ export default function AdminPackagesPage() {
           </Link>
         </div>
 
-        {/* STATISTICS */}
         <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
             <p className="text-sm text-gray-500">Total Packages</p>
@@ -417,7 +496,6 @@ export default function AdminPackagesPage() {
           </div>
         </div>
 
-        {/* EDIT FORM */}
         {editingId && (
           <section className="mb-8 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm md:p-8">
             <div className="mb-6 flex items-center justify-between gap-3">
@@ -534,19 +612,111 @@ export default function AdminPackagesPage() {
                 </div>
               </div>
 
-              <div>
-                <label className="mb-2 block text-sm font-semibold text-gray-700">
-                  Menu Items * (one item per line)
-                </label>
-                <textarea
-                  required
-                  rows={5}
-                  value={form.menuItems}
-                  onChange={e =>
-                    setForm({ ...form, menuItems: e.target.value })
-                  }
-                  className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-[#F28C28]"
-                />
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-semibold text-[#252525]">
+                      Menu Items *
+                    </h3>
+                    <p className="mt-1 text-xs text-gray-500">
+                      Each menu item needs a name, description and category.
+                      Image is optional.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={addMenuItem}
+                    className="rounded-lg bg-orange-50 px-4 py-2 text-sm font-semibold text-[#DB7414] hover:bg-orange-100"
+                  >
+                    + Add Menu Item
+                  </button>
+                </div>
+
+                {menuItems.map((item, index) => (
+                  <div
+                    key={index}
+                    className="rounded-xl border border-gray-200 bg-gray-50 p-4"
+                  >
+                    <div className="mb-4 flex items-center justify-between gap-3">
+                      <h4 className="font-semibold text-gray-800">
+                        Menu Item {index + 1}
+                      </h4>
+
+                      <button
+                        type="button"
+                        onClick={() => removeMenuItem(index)}
+                        disabled={menuItems.length === 1}
+                        className="text-sm font-semibold text-red-600 hover:underline disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        Remove
+                      </button>
+                    </div>
+
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <div>
+                        <label className="mb-2 block text-sm font-medium text-gray-700">
+                          Item Name *
+                        </label>
+                        <input
+                          required
+                          value={item.name}
+                          onChange={e =>
+                            updateMenuItem(index, 'name', e.target.value)
+                          }
+                          placeholder="Menu item name"
+                          className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 outline-none focus:border-[#F28C28]"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-2 block text-sm font-medium text-gray-700">
+                          Item Category *
+                        </label>
+                        <input
+                          required
+                          value={item.category}
+                          onChange={e =>
+                            updateMenuItem(index, 'category', e.target.value)
+                          }
+                          placeholder="e.g. Main Course, Dessert"
+                          className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 outline-none focus:border-[#F28C28]"
+                        />
+                      </div>
+
+                      <div className="md:col-span-2">
+                        <label className="mb-2 block text-sm font-medium text-gray-700">
+                          Item Description *
+                        </label>
+                        <textarea
+                          required
+                          rows={2}
+                          value={item.description}
+                          onChange={e =>
+                            updateMenuItem(index, 'description', e.target.value)
+                          }
+                          placeholder="Describe this menu item"
+                          className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 outline-none focus:border-[#F28C28]"
+                        />
+                      </div>
+
+                      <div className="md:col-span-2">
+                        <label className="mb-2 block text-sm font-medium text-gray-700">
+                          Item Image URL (Optional)
+                        </label>
+                        <input
+                          type="url"
+                          value={item.image}
+                          onChange={e =>
+                            updateMenuItem(index, 'image', e.target.value)
+                          }
+                          placeholder="https://example.com/menu-image.jpg"
+                          className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 outline-none focus:border-[#F28C28]"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
 
               <div>
@@ -574,7 +744,6 @@ export default function AdminPackagesPage() {
           </section>
         )}
 
-        {/* FILTERS */}
         <section className="mb-6 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
           <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <div>
@@ -628,7 +797,6 @@ export default function AdminPackagesPage() {
           </div>
         </section>
 
-        {/* PACKAGE LIST */}
         <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm md:p-8">
           {filteredPackages.length === 0 ? (
             <div className="rounded-xl border border-dashed border-gray-300 px-5 py-12 text-center">
@@ -707,7 +875,7 @@ export default function AdminPackagesPage() {
                         MENU HIGHLIGHTS
                       </p>
 
-                      <ul className="space-y-1">
+                      <ul className="space-y-2">
                         {(item.menuItems || [])
                           .slice(0, 3)
                           .map((menu, index) => (
@@ -715,7 +883,18 @@ export default function AdminPackagesPage() {
                               key={`${item._id}-${index}`}
                               className="text-sm text-gray-600"
                             >
-                              • {menu}
+                              <span className="font-medium">
+                                • {typeof menu === 'string' ? menu : menu.name}
+                              </span>
+
+                              {typeof menu !== 'string' && (
+                                <span className="block pl-3 text-xs text-gray-500">
+                                  {menu.category}
+                                  {menu.description
+                                    ? ` — ${menu.description}`
+                                    : ''}
+                                </span>
+                              )}
                             </li>
                           ))}
                       </ul>
