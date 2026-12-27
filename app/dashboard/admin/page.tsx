@@ -17,18 +17,6 @@ type UserItem = {
   createdAt?: string;
 };
 
-type PackageItem = {
-  _id: string;
-  isActive?: boolean;
-};
-
-type BookingItem = {
-  _id: string;
-  bookingStatus: string;
-  paymentStatus?: string;
-  totalAmount?: number;
-};
-
 type Pagination = {
   totalUsers: number;
   currentPage: number;
@@ -36,17 +24,82 @@ type Pagination = {
   limit: number;
 };
 
+type AnalyticsSummary = {
+  totalCustomers: number;
+  totalManagers: number;
+  totalPackages: number;
+  totalBookings: number;
+  totalCompletedEvents: number;
+  totalRevenue: number;
+  totalPaidTransactions: number;
+  awaitingPayment: number;
+};
+
+type MonthlyRevenue = {
+  _id: {
+    year: number;
+    month: number;
+  };
+  revenue: number;
+  transactions: number;
+};
+
+type BookingStatus = {
+  _id: string | null;
+  count: number;
+};
+
+type PopularPackage = {
+  _id: string;
+  packageName?: string;
+  totalBookings: number;
+  totalGuests: number;
+};
+
+type ManagerBookingStat = {
+  _id: string;
+  totalBookings: number;
+  completedEvents: number;
+  manager?: {
+    name?: string;
+    email?: string;
+  };
+};
+
+type AdminAnalytics = {
+  summary: AnalyticsSummary;
+  monthlyRevenue: MonthlyRevenue[];
+  bookingStatusDistribution: BookingStatus[];
+  popularPackages: PopularPackage[];
+  managerBookingStats: ManagerBookingStat[];
+};
+
 const API_URL = 'http://localhost:5000';
+
+const formatMoney = (amount: number) =>
+  `৳${Number(amount || 0).toLocaleString('en-BD')}`;
+
+const formatMonth = (year: number, month: number) =>
+  new Date(year, month - 1).toLocaleDateString('en-US', {
+    month: 'short',
+    year: '2-digit',
+  });
+
+const formatStatus = (status: string | null) => {
+  if (!status) return 'Unknown';
+
+  return status
+    .replace(/[-_]/g, ' ')
+    .replace(/\b\w/g, character => character.toUpperCase());
+};
 
 export default function AdminDashboard() {
   const router = useRouter();
   const { data: session, isPending } = authClient.useSession();
 
   const [users, setUsers] = useState<UserItem[]>([]);
-  const [packages, setPackages] = useState<PackageItem[]>([]);
-  const [bookings, setBookings] = useState<BookingItem[]>([]);
+  const [analytics, setAnalytics] = useState<AdminAnalytics | null>(null);
 
-  const [totalUsers, setTotalUsers] = useState(0);
   const [totalCustomers, setTotalCustomers] = useState(0);
   const [totalManagers, setTotalManagers] = useState(0);
   const [totalAdmins, setTotalAdmins] = useState(0);
@@ -88,17 +141,12 @@ export default function AdminDashboard() {
       const headers = await getHeaders();
 
       const [
-        packageResponse,
-        bookingResponse,
+        analyticsResponse,
         customerResponse,
         managerResponse,
         adminResponse,
       ] = await Promise.all([
-        fetch(`${API_URL}/api/manager/packages`, {
-          headers,
-          cache: 'no-store',
-        }),
-        fetch(`${API_URL}/api/bookings`, {
+        fetch(`${API_URL}/api/admin/analytics`, {
           headers,
           cache: 'no-store',
         }),
@@ -116,32 +164,27 @@ export default function AdminDashboard() {
         }),
       ]);
 
-      const [
-        packageResult,
-        bookingResult,
-        customerResult,
-        managerResult,
-        adminResult,
-      ] = await Promise.all([
-        packageResponse.json(),
-        bookingResponse.json(),
-        customerResponse.json(),
-        managerResponse.json(),
-        adminResponse.json(),
-      ]);
+      const [analyticsResult, customerResult, managerResult, adminResult] =
+        await Promise.all([
+          analyticsResponse.json(),
+          customerResponse.json(),
+          managerResponse.json(),
+          adminResponse.json(),
+        ]);
 
       if (
-        !packageResponse.ok ||
-        !bookingResponse.ok ||
+        !analyticsResponse.ok ||
+        !analyticsResult.success ||
         !customerResponse.ok ||
         !managerResponse.ok ||
         !adminResponse.ok
       ) {
-        throw new Error('Failed to load Admin Dashboard data.');
+        throw new Error(
+          analyticsResult.message || 'Failed to load Admin Dashboard data.',
+        );
       }
 
-      setPackages(Array.isArray(packageResult.data) ? packageResult.data : []);
-      setBookings(Array.isArray(bookingResult.data) ? bookingResult.data : []);
+      setAnalytics(analyticsResult.data);
 
       setTotalCustomers(customerResult.pagination?.totalUsers || 0);
       setTotalManagers(managerResult.pagination?.totalUsers || 0);
@@ -186,7 +229,6 @@ export default function AdminDashboard() {
 
       setUsers(Array.isArray(result.data) ? result.data : []);
       setPagination(result.pagination);
-      setTotalUsers(result.pagination?.totalUsers || 0);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to load users.');
       setUsers([]);
@@ -324,66 +366,65 @@ export default function AdminDashboard() {
     }
   };
 
-  const activePackages = packages.filter(item => item.isActive !== false);
+  const summary = analytics?.summary;
 
-  const pendingBookings = bookings.filter(
-    item => item.bookingStatus === 'pending',
+  const bookingStatuses = analytics?.bookingStatusDistribution || [];
+  const monthlyRevenue = analytics?.monthlyRevenue || [];
+  const popularPackages = analytics?.popularPackages || [];
+  const managerBookingStats = analytics?.managerBookingStats || [];
+
+  const pendingBookings =
+    bookingStatuses.find(item => item._id === 'pending')?.count || 0;
+
+  const maxMonthlyRevenue = Math.max(
+    1,
+    ...monthlyRevenue.map(item => Number(item.revenue || 0)),
   );
 
-  const confirmedBookings = bookings.filter(
-    item => item.bookingStatus === 'confirmed',
+  const maxBookingCount = Math.max(
+    1,
+    ...bookingStatuses.map(item => Number(item.count || 0)),
   );
 
-  const paidRevenue = bookings
-    .filter(item => item.paymentStatus === 'paid')
-    .reduce((sum, item) => sum + Number(item.totalAmount || 0), 0);
+  const maxPopularBookings = Math.max(
+    1,
+    ...popularPackages.map(item => Number(item.totalBookings || 0)),
+  );
 
   const stats = [
     {
-      label: 'Total Users',
-      value: totalCustomers + totalManagers + totalAdmins,
-      icon: '👥',
+      label: 'Registered Customers',
+      value: summary?.totalCustomers ?? totalCustomers,
+      icon: '🧑',
       color: 'bg-blue-50 text-blue-600',
     },
     {
-      label: 'Customers',
-      value: totalCustomers,
-      icon: '🧑',
-      color: 'bg-green-50 text-green-600',
-    },
-    {
-      label: 'Managers',
-      value: totalManagers,
+      label: 'Catering Managers',
+      value: summary?.totalManagers ?? totalManagers,
       icon: '👨‍🍳',
       color: 'bg-orange-50 text-orange-600',
     },
     {
       label: 'Total Packages',
-      value: packages.length,
+      value: summary?.totalPackages ?? 0,
       icon: '📦',
       color: 'bg-purple-50 text-purple-600',
     },
     {
       label: 'Total Bookings',
-      value: bookings.length,
+      value: summary?.totalBookings ?? 0,
       icon: '📅',
       color: 'bg-blue-50 text-blue-600',
     },
     {
-      label: 'Pending Requests',
-      value: pendingBookings.length,
-      icon: '⏳',
-      color: 'bg-yellow-50 text-yellow-700',
-    },
-    {
-      label: 'Confirmed Bookings',
-      value: confirmedBookings.length,
+      label: 'Completed Events',
+      value: summary?.totalCompletedEvents ?? 0,
       icon: '✅',
       color: 'bg-green-50 text-green-600',
     },
     {
-      label: 'Paid Revenue',
-      value: `৳${paidRevenue.toLocaleString('en-BD')}`,
+      label: 'Revenue Received',
+      value: formatMoney(summary?.totalRevenue ?? 0),
       icon: '💰',
       color: 'bg-orange-50 text-orange-600',
     },
@@ -461,6 +502,7 @@ export default function AdminDashboard() {
               >
                 👥 User Management
               </a>
+
               <Link
                 href="/dashboard/admin/categories"
                 className="rounded-xl px-3 py-3 text-xs text-gray-600 transition hover:bg-orange-50 hover:text-orange-600 sm:text-sm"
@@ -538,29 +580,286 @@ export default function AdminDashboard() {
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
-              {stats.map(stat => (
-                <div
-                  key={stat.label}
-                  className="min-w-0 rounded-2xl border border-[#F1E8DF] bg-white p-3 sm:p-5"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="text-xs leading-5 text-gray-500 sm:text-sm">
-                      {stat.label}
+            {/* Required Admin Statistics */}
+            <div>
+              <div className="mb-4">
+                <h2 className="text-lg font-bold text-[#252525]">
+                  Platform Overview
+                </h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  Live statistics generated from platform data.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
+                {stats.map(stat => (
+                  <div
+                    key={stat.label}
+                    className="min-w-0 rounded-2xl border border-[#F1E8DF] bg-white p-3 sm:p-5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-xs leading-5 text-gray-500 sm:text-sm">
+                        {stat.label}
+                      </p>
+                      <span
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-base sm:h-10 sm:w-10 ${stat.color}`}
+                      >
+                        {stat.icon}
+                      </span>
+                    </div>
+                    <p className="mt-3 break-words text-xl font-bold text-[#252525] sm:mt-4 sm:text-2xl">
+                      {loading ? '—' : stat.value}
                     </p>
-                    <span
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-base sm:h-10 sm:w-10 ${stat.color}`}
-                    >
-                      {stat.icon}
-                    </span>
                   </div>
-                  <p className="mt-3 break-words text-xl font-bold text-[#252525] sm:mt-4 sm:text-2xl">
-                    {loading ? '—' : stat.value}
-                  </p>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
 
+            {/* Additional Payment Statistics */}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="rounded-2xl border border-[#F1E8DF] bg-white p-5">
+                <p className="text-sm text-gray-500">Successful Transactions</p>
+                <p className="mt-2 text-3xl font-bold text-green-600">
+                  {loading ? '—' : (summary?.totalPaidTransactions ?? 0)}
+                </p>
+                <p className="mt-1 text-xs text-gray-500">
+                  Verified paid transactions
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-[#F1E8DF] bg-white p-5">
+                <p className="text-sm text-gray-500">
+                  Completed Events Awaiting Payment
+                </p>
+                <p className="mt-2 text-3xl font-bold text-orange-600">
+                  {loading ? '—' : (summary?.awaitingPayment ?? 0)}
+                </p>
+                <p className="mt-1 text-xs text-gray-500">
+                  Completed bookings with unpaid or failed payments
+                </p>
+              </div>
+            </div>
+
+            {/* Monthly Revenue Chart */}
+            <div className="rounded-2xl border border-[#F1E8DF] bg-white p-4 sm:p-6">
+              <div className="mb-5">
+                <h2 className="font-bold text-[#252525]">Monthly Revenue</h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  Revenue from successful payments over the last six months.
+                </p>
+              </div>
+
+              {loading ? (
+                <div className="h-48 animate-pulse rounded-xl bg-gray-100" />
+              ) : monthlyRevenue.length === 0 ? (
+                <div className="py-10 text-center text-sm text-gray-500">
+                  No monthly revenue data available yet.
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {monthlyRevenue.map(item => (
+                    <div
+                      key={`${item._id.year}-${item._id.month}`}
+                      className="grid grid-cols-[65px_minmax(0,1fr)_90px] items-center gap-3"
+                    >
+                      <span className="text-xs font-medium text-gray-500">
+                        {formatMonth(item._id.year, item._id.month)}
+                      </span>
+
+                      <div className="h-3 overflow-hidden rounded-full bg-gray-100">
+                        <div
+                          className="h-full rounded-full bg-orange-500 transition-all"
+                          style={{
+                            width: `${Math.max(
+                              2,
+                              (Number(item.revenue || 0) / maxMonthlyRevenue) *
+                                100,
+                            )}%`,
+                          }}
+                        />
+                      </div>
+
+                      <span className="text-right text-xs font-semibold text-[#252525]">
+                        {formatMoney(item.revenue)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Booking Status Distribution */}
+            <div className="rounded-2xl border border-[#F1E8DF] bg-white p-4 sm:p-6">
+              <div className="mb-5">
+                <h2 className="font-bold text-[#252525]">
+                  Booking Status Distribution
+                </h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  Current booking counts grouped by status.
+                </p>
+              </div>
+
+              {loading ? (
+                <div className="h-32 animate-pulse rounded-xl bg-gray-100" />
+              ) : bookingStatuses.length === 0 ? (
+                <p className="py-8 text-center text-sm text-gray-500">
+                  No booking status data available.
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  {bookingStatuses.map(item => (
+                    <div key={item._id || 'unknown'}>
+                      <div className="mb-2 flex items-center justify-between gap-3">
+                        <span className="text-sm font-medium text-gray-600">
+                          {formatStatus(item._id)}
+                        </span>
+                        <span className="text-sm font-bold text-[#252525]">
+                          {item.count}
+                        </span>
+                      </div>
+
+                      <div className="h-2.5 overflow-hidden rounded-full bg-gray-100">
+                        <div
+                          className="h-full rounded-full bg-orange-500"
+                          style={{
+                            width: `${Math.max(
+                              2,
+                              (item.count / maxBookingCount) * 100,
+                            )}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Popular Packages */}
+            <div className="rounded-2xl border border-[#F1E8DF] bg-white p-4 sm:p-6">
+              <div className="mb-5">
+                <h2 className="font-bold text-[#252525]">
+                  Popular Catering Packages
+                </h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  Packages ranked by total booking count.
+                </p>
+              </div>
+
+              {loading ? (
+                <div className="h-32 animate-pulse rounded-xl bg-gray-100" />
+              ) : popularPackages.length === 0 ? (
+                <p className="py-8 text-center text-sm text-gray-500">
+                  No package booking data available.
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  {popularPackages.map((item, index) => (
+                    <div
+                      key={item._id || item.packageName || index}
+                      className="flex items-center gap-3"
+                    >
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-sm font-bold text-orange-600">
+                        {index + 1}
+                      </span>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="mb-2 flex flex-wrap justify-between gap-2">
+                          <p className="break-words text-sm font-semibold text-[#252525]">
+                            {item.packageName || 'Unnamed Package'}
+                          </p>
+                          <span className="text-xs font-semibold text-gray-500">
+                            {item.totalBookings} bookings
+                          </span>
+                        </div>
+
+                        <div className="h-2 overflow-hidden rounded-full bg-gray-100">
+                          <div
+                            className="h-full rounded-full bg-orange-500"
+                            style={{
+                              width: `${Math.max(
+                                2,
+                                (item.totalBookings / maxPopularBookings) * 100,
+                              )}%`,
+                            }}
+                          />
+                        </div>
+
+                        <p className="mt-1 text-xs text-gray-400">
+                          {item.totalGuests} total guests
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Manager Booking Statistics */}
+            <div className="overflow-hidden rounded-2xl border border-[#F1E8DF] bg-white">
+              <div className="border-b border-gray-100 p-4 sm:p-5">
+                <h2 className="font-bold text-[#252525]">
+                  Manager Booking Analytics
+                </h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  Booking and completed event statistics by manager.
+                </p>
+              </div>
+
+              {loading ? (
+                <div className="space-y-3 p-5">
+                  {[1, 2, 3].map(item => (
+                    <div
+                      key={item}
+                      className="h-14 animate-pulse rounded-xl bg-gray-100"
+                    />
+                  ))}
+                </div>
+              ) : managerBookingStats.length === 0 ? (
+                <p className="px-5 py-10 text-center text-sm text-gray-500">
+                  No manager booking data available.
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[480px] text-left text-sm">
+                    <thead className="bg-gray-50 text-xs uppercase text-gray-500">
+                      <tr>
+                        <th className="px-5 py-4 font-semibold">Manager</th>
+                        <th className="px-5 py-4 font-semibold">
+                          Total Bookings
+                        </th>
+                        <th className="px-5 py-4 font-semibold">
+                          Completed Events
+                        </th>
+                      </tr>
+                    </thead>
+
+                    <tbody className="divide-y divide-gray-100">
+                      {managerBookingStats.map((item, index) => (
+                        <tr key={item._id || index}>
+                          <td className="px-5 py-4">
+                            <p className="font-semibold text-[#252525]">
+                              {item.manager?.name || 'Unknown Manager'}
+                            </p>
+                            <p className="mt-1 text-xs text-gray-400">
+                              {item.manager?.email || ''}
+                            </p>
+                          </td>
+                          <td className="px-5 py-4 font-medium text-gray-600">
+                            {item.totalBookings}
+                          </td>
+                          <td className="px-5 py-4 font-medium text-green-600">
+                            {item.completedEvents}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            {/* User Management */}
             <div
               id="user-management"
               className="overflow-hidden rounded-2xl border border-[#F1E8DF] bg-white"
@@ -575,6 +874,7 @@ export default function AdminDashboard() {
                       Search users, manage roles and approve manager accounts.
                     </p>
                   </div>
+
                   <span className="w-fit rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-orange-700">
                     {pagination.totalUsers} Users
                   </span>
@@ -729,6 +1029,7 @@ export default function AdminDashboard() {
                       >
                         Previous
                       </button>
+
                       <button
                         type="button"
                         disabled={page >= pagination.totalPages || usersLoading}
@@ -743,16 +1044,15 @@ export default function AdminDashboard() {
               )}
             </div>
 
+            {/* Quick Management Links */}
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="rounded-2xl border border-[#F1E8DF] bg-white p-5">
                 <h3 className="font-bold text-[#252525]">Platform Packages</h3>
                 <p className="mt-2 text-3xl font-bold text-orange-600">
-                  {loading ? '—' : packages.length}
+                  {loading ? '—' : (summary?.totalPackages ?? 0)}
                 </p>
                 <p className="mt-1 text-sm text-gray-500">
-                  {loading
-                    ? 'Loading...'
-                    : `${activePackages.length} active packages`}
+                  Total catering packages
                 </p>
                 <Link
                   href="/dashboard/admin/packages"
@@ -765,15 +1065,15 @@ export default function AdminDashboard() {
               <div className="rounded-2xl border border-[#F1E8DF] bg-white p-5">
                 <h3 className="font-bold text-[#252525]">Booking Activity</h3>
                 <p className="mt-2 text-3xl font-bold text-orange-600">
-                  {loading ? '—' : bookings.length}
+                  {loading ? '—' : (summary?.totalBookings ?? 0)}
                 </p>
                 <p className="mt-1 text-sm text-gray-500">
                   {loading
                     ? 'Loading...'
-                    : `${pendingBookings.length} pending booking requests`}
+                    : `${pendingBookings} pending requests`}
                 </p>
                 <Link
-                  href="/dashboard/manager/bookings"
+                  href="/dashboard/admin/bookings"
                   className="mt-4 inline-block text-sm font-semibold text-orange-600 hover:underline"
                 >
                   View Bookings →
