@@ -1,12 +1,25 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { authClient } from '@/lib/auth-client';
 
+import { loadStripe } from '@stripe/stripe-js';
+import {
+  Elements,
+  PaymentElement,
+  useElements,
+  useStripe,
+} from '@stripe/react-stripe-js';
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+const publishableKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+
+const stripePromise = publishableKey
+  ? loadStripe(publishableKey)
+  : Promise.resolve(null);
 
 type MenuItem = {
   name: string;
@@ -95,6 +108,101 @@ function getMenuItemName(item: SavedMenuItem): string {
   return typeof item === 'string' ? item : item.name;
 }
 
+function PaymentForm({
+  bookingId,
+  onSuccess,
+  onCancel,
+}: {
+  bookingId: string;
+  onSuccess: () => void;
+  onCancel: () => void;
+}) {
+  const stripe = useStripe();
+  const elements = useElements();
+  const [processing, setProcessing] = useState(false);
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    if (!stripe || !elements) {
+      toast.error('Payment system is not ready. Please try again.');
+      return;
+    }
+
+    setProcessing(true);
+
+    try {
+      const { error, paymentIntent } = await stripe.confirmPayment({
+        elements,
+        redirect: 'if_required',
+      });
+
+      if (error) {
+        throw new Error(error.message || 'Payment could not be completed.');
+      }
+
+      if (paymentIntent?.status !== 'succeeded') {
+        throw new Error('Payment has not been completed yet.');
+      }
+
+      const tokenResult = await authClient.token();
+      const token = tokenResult.data?.token;
+
+      if (!token) {
+        throw new Error('Session expired. Please login again.');
+      }
+
+      const response = await fetch(`${API_URL}/api/payments/verify`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          bookingId,
+          paymentIntentId: paymentIntent.id,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || 'Payment verification failed.');
+      }
+
+      toast.success('Payment completed and verified successfully!');
+      onSuccess();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Payment failed.');
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+      <PaymentElement />
+
+      <button
+        type="submit"
+        disabled={!stripe || !elements || processing}
+        className="w-full rounded-lg bg-[#F28C28] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#DB7414] disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {processing ? 'Processing Payment...' : 'Pay Securely'}
+      </button>
+
+      <button
+        type="button"
+        onClick={onCancel}
+        disabled={processing}
+        className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
+      >
+        Cancel
+      </button>
+    </form>
+  );
+}
+
 function CustomerBookingDetailsContent() {
   const params = useParams();
   const router = useRouter();
@@ -105,6 +213,37 @@ function CustomerBookingDetailsContent() {
   const [booking, setBooking] = useState<Booking | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [clientSecret, setClientSecret] = useState('');
+  const [creatingPayment, setCreatingPayment] = useState(false);
+
+  const fetchBooking = useCallback(async () => {
+    const tokenResult = await authClient.token();
+    const token = tokenResult.data?.token;
+
+    if (!token) {
+      throw new Error('Authentication token not found. Please log in again.');
+    }
+
+    const response = await fetch(`${API_URL}/api/bookings/${bookingId}`, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      cache: 'no-store',
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.message || 'Unable to load booking details.');
+    }
+
+    const bookingData =
+      result.booking || result.data?.booking || result.data || result;
+
+    setBooking(bookingData);
+  }, [bookingId]);
 
   useEffect(() => {
     if (sessionPending) return;
@@ -118,41 +257,11 @@ function CustomerBookingDetailsContent() {
 
     let active = true;
 
-    const fetchBooking = async () => {
+    const loadBooking = async () => {
       try {
         setLoading(true);
         setError('');
-
-        const tokenResult = await authClient.token();
-        const token = tokenResult.data?.token;
-
-        if (!token) {
-          throw new Error(
-            'Authentication token not found. Please log in again.',
-          );
-        }
-
-        const response = await fetch(`${API_URL}/api/bookings/${bookingId}`, {
-          method: 'GET',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-          cache: 'no-store',
-        });
-
-        const result = await response.json();
-
-        if (!response.ok) {
-          throw new Error(result.message || 'Unable to load booking details.');
-        }
-
-        const bookingData =
-          result.booking || result.data?.booking || result.data || result;
-
-        if (!active) return;
-
-        setBooking(bookingData);
+        await fetchBooking();
       } catch (err) {
         if (!active) return;
 
@@ -168,12 +277,72 @@ function CustomerBookingDetailsContent() {
       }
     };
 
-    fetchBooking();
+    void loadBooking();
 
     return () => {
       active = false;
     };
-  }, [bookingId, session, sessionPending, router]);
+  }, [bookingId, session, sessionPending, router, fetchBooking]);
+
+  const handleStartPayment = async () => {
+    if (!booking) return;
+
+    if (!publishableKey) {
+      toast.error('Stripe publishable key is not configured.');
+      return;
+    }
+
+    try {
+      setCreatingPayment(true);
+
+      const tokenResult = await authClient.token();
+      const token = tokenResult.data?.token;
+
+      if (!token) {
+        throw new Error('Session expired. Please login again.');
+      }
+
+      const response = await fetch(`${API_URL}/api/payments/create-intent`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ bookingId: booking._id }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || 'Unable to start payment.');
+      }
+
+      const secret = result.data?.clientSecret;
+
+      if (!secret) {
+        throw new Error('Payment session could not be created.');
+      }
+
+      setClientSecret(secret);
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : 'Unable to start payment.',
+      );
+    } finally {
+      setCreatingPayment(false);
+    }
+  };
+
+  const handlePaymentSuccess = async () => {
+    setClientSecret('');
+
+    try {
+      await fetchBooking();
+    } catch {
+      toast.success('Payment verified. Refreshing booking details...');
+      router.refresh();
+    }
+  };
 
   if (loading || sessionPending) {
     return (
@@ -219,6 +388,11 @@ function CustomerBookingDetailsContent() {
     (booking.pricePerPerson && booking.guestCount
       ? booking.pricePerPerson * booking.guestCount
       : 0);
+
+  const canPay =
+    booking.bookingStatus?.toLowerCase() === 'confirmed' &&
+    booking.eventStatus?.toLowerCase() === 'completed' &&
+    booking.paymentStatus?.toLowerCase() !== 'paid';
 
   return (
     <div className="min-h-screen bg-[#FAFCFE] px-4 py-8 sm:px-6 lg:px-8">
@@ -403,15 +577,54 @@ function CustomerBookingDetailsContent() {
                 </div>
               </div>
 
-              <div className="mt-6 rounded-xl bg-orange-50 p-4">
-                <p className="text-sm font-semibold text-orange-800">
-                  Pay After Event Completion
-                </p>
-                <p className="mt-1 text-xs leading-5 text-orange-700">
-                  Payment becomes available after your event is completed and
-                  the booking is eligible for payment.
-                </p>
-              </div>
+              {booking.paymentStatus?.toLowerCase() === 'paid' ? (
+                <div className="mt-6 rounded-xl bg-green-50 p-4">
+                  <p className="text-sm font-semibold text-green-800">
+                    Payment Completed
+                  </p>
+                  <p className="mt-1 text-xs leading-5 text-green-700">
+                    Your payment has been successfully verified.
+                  </p>
+                </div>
+              ) : canPay ? (
+                <div className="mt-6 rounded-xl border border-orange-200 bg-orange-50 p-4">
+                  <p className="text-sm font-semibold text-orange-800">
+                    Your Event Is Completed
+                  </p>
+                  <p className="mt-1 text-xs leading-5 text-orange-700">
+                    Complete the full payment for your catering event.
+                  </p>
+
+                  {!clientSecret ? (
+                    <button
+                      type="button"
+                      onClick={() => void handleStartPayment()}
+                      disabled={creatingPayment}
+                      className="mt-4 w-full rounded-lg bg-[#F28C28] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#DB7414] disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {creatingPayment ? 'Preparing Payment...' : 'Pay Now'}
+                    </button>
+                  ) : (
+                    <Elements stripe={stripePromise} options={{ clientSecret }}>
+                      <PaymentForm
+                        bookingId={booking._id}
+                        onSuccess={() => void handlePaymentSuccess()}
+                        onCancel={() => setClientSecret('')}
+                      />
+                    </Elements>
+                  )}
+                </div>
+              ) : (
+                <div className="mt-6 rounded-xl bg-orange-50 p-4">
+                  <p className="text-sm font-semibold text-orange-800">
+                    Pay After Event Completion
+                  </p>
+                  <p className="mt-1 text-xs leading-5 text-orange-700">
+                    Payment becomes available after your event is completed and
+                    the booking is eligible for payment.
+                  </p>
+                </div>
+              )}
 
               <Link
                 href="/dashboard/customer/bookings"
