@@ -47,7 +47,7 @@ export default function LoginPage() {
     try {
       await authClient.signIn.social({
         provider: 'google',
-        callbackURL: 'http://localhost:3000/',
+        callbackURL: window.location.origin,
       });
     } catch {
       setError('Google login failed. Please try again.');
