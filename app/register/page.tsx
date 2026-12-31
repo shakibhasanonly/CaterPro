@@ -72,7 +72,7 @@ export default function RegisterPage() {
     try {
       await authClient.signIn.social({
         provider: 'google',
-        callbackURL: '/',
+        callbackURL: 'http://localhost:3000/',
       });
     } catch {
       setError('Google sign up failed. Please try again.');
