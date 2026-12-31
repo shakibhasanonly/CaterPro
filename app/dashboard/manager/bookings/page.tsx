@@ -29,7 +29,7 @@ interface Booking {
 
 type FilterType = 'all' | 'pending' | 'confirmed' | 'completed' | 'rejected';
 
-const API_URL = 'http://localhost:5000';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
 const formatDate = (date: string | Date) => {
   const parsedDate = new Date(date);

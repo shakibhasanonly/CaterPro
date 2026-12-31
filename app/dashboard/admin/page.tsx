@@ -74,7 +74,7 @@ type AdminAnalytics = {
   managerBookingStats: ManagerBookingStat[];
 };
 
-const API_URL = 'http://localhost:5000';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
 const formatMoney = (amount: number) =>
   `৳${Number(amount || 0).toLocaleString('en-BD')}`;

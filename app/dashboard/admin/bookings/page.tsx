@@ -45,7 +45,7 @@ type PaymentFilter =
   | 'failed'
   | 'refunded';
 
-const API_URL = 'http://localhost:5000';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
 const formatDate = (date: string | Date) => {
   const parsed = new Date(date);

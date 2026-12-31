@@ -42,7 +42,7 @@ interface PackagesResponse {
   pagination: Pagination;
 }
 
-const API_URL = 'http://localhost:5000/api/packages';
+const API_URL = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/packages`;
 
 const categories = ['Wedding', 'Corporate', 'Birthday', 'Outdoor', 'Family'];
 

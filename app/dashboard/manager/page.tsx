@@ -43,7 +43,7 @@ export default function ManagerDashboard() {
       };
 
       const response = await fetch(
-        'http://localhost:5000/api/manager/packages',
+        `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/manager/packages`,
         {
           headers,
           cache: 'no-store',
@@ -65,7 +65,7 @@ export default function ManagerDashboard() {
       setPackages(Array.isArray(result.data) ? result.data : []);
 
       const bookingResponse = await fetch(
-        'http://localhost:5000/api/bookings',
+        `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/bookings`,
         {
           headers,
           cache: 'no-store',

@@ -41,7 +41,7 @@ function CustomerDetailsContent() {
       }
 
       const response = await fetch(
-        `http://localhost:5000/api/admin/users/${customerId}`,
+        `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/admin/users/${customerId}`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
