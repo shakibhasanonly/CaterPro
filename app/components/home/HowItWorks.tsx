@@ -1,3 +1,7 @@
+'use client';
+
+import { motion, useReducedMotion } from 'motion/react';
+
 const steps = [
   {
     number: '01',
@@ -26,10 +30,18 @@ const steps = [
 ];
 
 export default function HowItWorks() {
+  const shouldReduceMotion = useReducedMotion();
+
   return (
-    <section className="section-padding bg-[#FFF4E8]">
+    <section className="section-padding overflow-hidden bg-[#FFF4E8]">
       <div className="container-shell">
-        <div className="text-center">
+        <motion.div
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.3 }}
+          transition={{ duration: 0.5 }}
+          className="text-center"
+        >
           <p className="text-sm font-bold uppercase tracking-[3px] text-[#F28C28]">
             Simple Booking Process
           </p>
@@ -42,21 +54,36 @@ export default function HowItWorks() {
             Booking catering services is simple. Follow these four steps to plan
             your next event.
           </p>
-        </div>
+        </motion.div>
 
-        <div className="mt-14 grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
-          {steps.map(step => (
-            <div key={step.number} className="text-center">
-              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#252525] text-xl font-bold text-[#F28C28] transition duration-300 hover:scale-110">
+        <div className="mt-10 grid gap-9 sm:mt-14 sm:grid-cols-2 sm:gap-10 lg:grid-cols-4">
+          {steps.map((step, index) => (
+            <motion.div
+              key={step.number}
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 25 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.2 }}
+              transition={{
+                duration: 0.45,
+                delay: shouldReduceMotion ? 0 : index * 0.12,
+              }}
+              whileHover={shouldReduceMotion ? undefined : { y: -5 }}
+              className="text-center"
+            >
+              <motion.div
+                whileHover={shouldReduceMotion ? undefined : { scale: 1.1 }}
+                transition={{ duration: 0.25 }}
+                className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#252525] text-xl font-bold text-[#F28C28]"
+              >
                 {step.number}
-              </div>
+              </motion.div>
 
-              <h3 className="mt-6 text-lg font-bold">{step.title}</h3>
+              <h3 className="mt-5 text-lg font-bold sm:mt-6">{step.title}</h3>
 
               <p className="mx-auto mt-3 max-w-xs text-sm leading-7 text-[#737373]">
                 {step.description}
               </p>
-            </div>
+            </motion.div>
           ))}
         </div>
       </div>
