@@ -21,7 +21,7 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      const { error } = await authClient.signIn.email({
+      const { data, error } = await authClient.signIn.email({
         email,
         password,
       });
@@ -31,7 +31,20 @@ export default function LoginPage() {
         return;
       }
 
-      router.push('/');
+      const user = data?.user as
+        | (typeof data.user & { role?: string })
+        | undefined;
+
+      const role = user?.role;
+
+      if (role === 'admin') {
+        router.push('/dashboard/admin');
+      } else if (role === 'manager') {
+        router.push('/dashboard/manager');
+      } else {
+        router.push('/dashboard/customer');
+      }
+
       router.refresh();
     } catch {
       setError('Something went wrong. Please try again.');
@@ -63,7 +76,7 @@ export default function LoginPage() {
           <h1 className="text-2xl font-bold text-[#252525]">Welcome Back!</h1>
 
           <p className="mt-2 text-sm text-[#737373]">
-            Sign in to manage your catering experience.
+            Log in to manage your catering experience.
           </p>
         </div>
 
@@ -173,13 +186,13 @@ export default function LoginPage() {
             </p>
           )}
 
-          {/* Sign In Button */}
+          {/* Login Button */}
           <button
             type="submit"
             disabled={loading}
             className="w-full rounded-lg bg-[#F28C28] py-3 font-semibold text-white transition hover:bg-[#DB7414] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {loading ? 'Signing In...' : 'Sign In'}
+            {loading ? 'Logging In...' : 'Login'}
           </button>
         </form>
 
